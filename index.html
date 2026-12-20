@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mathpad</title>
-<meta name="claude:search" content="A LaTeX scratchpad calculator with a graph beside it. Type LaTeX or plain math on each line and it renders as you type. Exact algebra with steps (expand, factor, simplify, solve, integrals, limits, series, differential equations) from SymPy, matrices with eigenvalues and animated linear transformations, lists, statistics, regression, Fourier transforms and units. Python-like code blocks with recursion, events and frame-by-frame physics. 2D graphs with polar and log grids, 3D surfaces, complex domain coloring, vector and slope fields, heat and wave equations. Ask Claude to turn a description into equations and sliders. Export LaTeX, TikZ, SVG, GIF, video and interactive pages. Similar to Desmos and a computer algebra system.">
+<meta name="claude:search" content="A LaTeX scratchpad calculator with a graph beside it. Type LaTeX or plain math on each line and it renders as you type. Exact algebra with steps (expand, factor, simplify, solve, integrals, limits, series, differential equations) from SymPy, matrices with eigenvalues and animated linear transformations, lists, statistics, regression, Fourier transforms and units. Python-like code blocks with recursion, events and frame-by-frame physics. 2D graphs with polar and log grids, 3D surfaces, complex domain coloring, vector and slope fields, heat and wave equations. Export LaTeX, TikZ, SVG, GIF, video and interactive pages. Similar to Desmos and a computer algebra system.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
 <style>
 :root{color-scheme:light dark;
@@ -75,6 +75,7 @@ body.splitting,body.splitting *{cursor:col-resize!important;user-select:none}
 .keypad{border-top:1px solid var(--line);padding:8px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;background:var(--soft)}
 .keypad button{min-height:42px;padding:2px;font-size:15px}
 .keypad .katex{font-size:1em}
+.keypad .kpage{background:var(--plane)}
 .right{position:relative;min-height:0;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #cv.drag{cursor:grabbing}
@@ -198,12 +199,7 @@ div.steps{padding-left:10px}
 .xitem{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:start;padding:10px 12px;min-height:84px;gap:2px}
 .xitem span{font-size:14px;color:var(--mute)}
 .xitem:disabled{opacity:.45;cursor:default}
-.askf{display:grid;gap:10px}
-.askf textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--bg);resize:vertical}
-.askx{display:flex;flex-wrap:wrap;gap:6px}
-.chip{min-height:34px;font-size:14px;padding:4px 10px;border-radius:999px;background:var(--soft);border-color:transparent}
-.askb{display:flex;gap:10px;align-items:center}
-.embed .sheet,.embed #askBtn{display:none}
+.embed .sheet{display:none}
 @media(max-width:760px){
  .vbar{left:8px;top:8px;right:60px}
  #vhint{display:none}
@@ -227,7 +223,6 @@ claude-header{display:flex}
     <button class="ic" id="redoBtn" aria-label="Redo" title="Redo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
     <button id="casChip" data-s="off">Exact</button>
     <button id="degBtn" title="Angle units">RAD</button>
-    <button id="askBtn" title="Describe math in words and get equations and sliders">Ask</button>
     <button id="snipBtn">Library</button>
     <button id="keysBtn">Keypad</button>
     <button id="exportBtn">Export</button>
@@ -282,6 +277,13 @@ const PAGE_SRC = (() => { try { const d = document.documentElement.cloneNode(tru
 // =================== math engine ===================
 class MErr extends Error { constructor(m, o = {}) { super(m); Object.assign(this, o); } }
 const NOTSYM = new MErr('not symbolic');
+// math inside messages is written as $...$ and typeset by inlineMath
+const mv = n => { const m = String(n).match(/^(.*?)('*)$/); return '$' + varTex(m[1]) + m[2] + '$'; };
+const mf = f => '$\\operatorname{' + f + '}$';
+const mc = c => /^[a-zA-Z]+$/.test(c) ? '$\\texttt{\\textbackslash ' + c + '}$' : '“\\' + c + '”';
+const SYMTEX = {'{': '\\{', '}': '\\}', lb: '\\{', rb: '\\}', '&': '\\&', '^': '\\text{\\textasciicircum}', '_': '\\_', '~': '\\sim', to: '\\to', '<=': '\\le', '>=': '\\ge', '!=': '\\ne', '...': '\\ldots', '*': '\\ast', '#': '\\#', '%': '\\%', lfloor: '\\lfloor', rfloor: '\\rfloor', lceil: '\\lceil', rceil: '\\rceil', and: '\\text{and}', or: '\\text{or}', begin: '\\texttt{\\textbackslash begin}', end: '\\texttt{\\textbackslash end}', nl: '\\texttt{\\textbackslash\\textbackslash}'};
+const symTex = v => '$' + (SYMTEX[v] ?? v) + '$';
+const tokTex = t => !t ? 'end of line' : t.k === 'num' ? '$' + numTex(t.v) + '$' : t.k === 'id' ? mv(t.v) : t.k === 'fn' ? mf(t.v) : t.k === 'unit' ? '$' + unitTex(t.v) + '$' : t.k === 'cmd' ? mc(t.v) : symTex(t.v);
 const FN_LIST = ['sin','cos','tan','sec','csc','cot','asin','acos','atan','asec','acsc','acot','sinh','cosh','tanh','asinh','acosh','atanh','ln','log','exp','sqrt','cbrt','abs','floor','ceil','round','sign','min','max','mod','gcd','lcm','nCr','nPr','factorial','nthroot',
   'expand','factor','simplify','solve','apart','together','cancel','taylor','series','dsolve','exact','trigsimp','nsolve',
   'det','inv','transpose','rref','eig','rank','trace','nullspace','charpoly','identity',
@@ -351,6 +353,7 @@ function tokenize(s, unitMode) {
       if (name === 'mathbb') { let j = i; while (s[j] === ' ') j++; if (s[j] === 'E' && !/[A-Za-z]/.test(s[j + 1] || '')) { i = j + 1; push('fn', 'mean'); continue; } if (s[j] === '{' && s.slice(j).match(/^\{\s*E\s*\}/)) { readBraced(); push('fn', 'mean'); continue; } }
       if (/^(vec|hat|bar|tilde|dot|ddot|mathbf|boldsymbol|overline|overrightarrow|mathcal|mathbb|bm)$/.test(name)) { const g = readBraced(); if (g) T.push(...tokenize(g)); continue; }
       if (name === '|') { push('sym', '|'); continue; }
+      if (name === '%') { push('sym', '%'); continue; }
       if (OPS[name]) { push('sym', OPS[name]); continue; }
       if (CMDS[name]) { push('cmd', CMDS[name]); continue; }
       if (/^(operatorname|mathrm|text|mathit|textrm|mbox|mathsf|textit)$/.test(name)) {
@@ -370,7 +373,7 @@ function tokenize(s, unitMode) {
       if (name === 'infty') { push('id', 'inf'); continue; }
       if (name === 'partial') { T.push({k: 'id', v: 'd', p: true}); continue; }
       if (/^[lr](floor|ceil)$/.test(name)) { push('sym', name); continue; }
-      throw new MErr('\\' + name + ' is not something Mathpad can calculate', {quiet: true});
+      throw new MErr(mc(name) + ' is not something Mathpad can calculate', {quiet: true});
     }
     if (s.startsWith('...', i) || c === '…') { push('sym', '...'); i += c === '…' ? 1 : 3; continue; }
     if (s.startsWith('atan2', i)) { push('fn', 'atan2'); i += 5; continue; }
@@ -391,7 +394,7 @@ function tokenize(s, unitMode) {
     if (c === '²' || c === '³') { push('sym', '^'); push('num', c === '²' ? 2 : 3); i++; continue; }
     if ((c === '<' || c === '>') && s[i + 1] === '=') { push('sym', c + '='); i += 2; continue; }
     if (c === '!' && s[i + 1] === '=') { push('sym', '!='); i += 2; continue; }
-    if ('+-*/^_()[]{},=<>!|\'~:'.includes(c)) { push('sym', c); i++; continue; }
+    if ('+-*/^_()[]{},=<>!|\'~:%'.includes(c)) { push('sym', c); i++; continue; }
     if (c === '&') { if (env) push('sym', '&'); i++; continue; }
     throw new MErr('“' + c + '” is not understood here');
   }
@@ -478,6 +481,8 @@ function pow(a, b) {
   return {t: 'bin', op: '^', a, b};
 }
 const B = (op, a, b) => ({t: 'bin', op, a, b});
+// a percent sign multiplies by 1/100 and is written back as \%
+const PCT = {t: 'num', v: 0.01, tex: '\\%', pct: true};
 
 // ---- parser ----
 function parse(src, userFns) {
@@ -486,8 +491,8 @@ function parse(src, userFns) {
   let p = 0, stop = T.length, absD = 0;
   const peek = (o = 0) => p + o < stop ? T[p + o] : null;
   const is = (v, o = 0) => { const t = peek(o); return !!t && t.k === 'sym' && t.v === v; };
-  const show = t => !t ? 'end' : t.k === 'num' ? String(t.v) : t.v;
-  const eat = v => { if (!is(v)) throw new MErr(`Expected “${v}” but found “${show(peek())}”`); p++; };
+  const show = tokTex;
+  const eat = v => { if (!is(v)) throw new MErr(`Expected ${symTex(v)} but found ${show(peek())}`); p++; };
   const startsFactor = () => {
     const t = peek(); if (!t) return false;
     if (t.k === 'num' || t.k === 'id' || t.k === 'fn' || t.k === 'cmd' || t.k === 'unit') return true;
@@ -498,12 +503,12 @@ function parse(src, userFns) {
     const t = peek();
     if (t && t.k === 'sym' && (RELOPS.has(t.v) || t.v === '~')) {
       p++; const b = expr();
-      if (peek() && t.v !== '=' && t.v !== '~' && RELOPS.has(peek().v)) { const items = [a, b], ops = [t.v]; while (peek() && RELOPS.has(peek().v)) { ops.push(T[p++].v); items.push(expr()); } if (peek()) throw new MErr(`Unexpected “${show(peek())}”`); return {t: 'cmp', ops, items}; }
-      if (peek()) throw new MErr(`Unexpected “${show(peek())}”`);
+      if (peek() && t.v !== '=' && t.v !== '~' && RELOPS.has(peek().v)) { const items = [a, b], ops = [t.v]; while (peek() && RELOPS.has(peek().v)) { ops.push(T[p++].v); items.push(expr()); } if (peek()) throw new MErr(`Unexpected ${show(peek())}`); return {t: 'cmp', ops, items}; }
+      if (peek()) throw new MErr(`Unexpected ${show(peek())}`);
       return t.v === '~' ? {t: 'reg', a, b} : {t: 'rel', op: t.v, a, b};
     }
-    if (is('to')) { p++; const b = expr(); if (peek()) throw new MErr(`Unexpected “${show(peek())}”`); return {t: 'conv', a, b}; }
-    if (peek()) throw new MErr(`Unexpected “${show(peek())}”`);
+    if (is('to')) { p++; const b = expr(); if (peek()) throw new MErr(`Unexpected ${show(peek())}`); return {t: 'conv', a, b}; }
+    if (peek()) throw new MErr(`Unexpected ${show(peek())}`);
     return a;
   }
   function cond() {
@@ -563,6 +568,7 @@ function parse(src, userFns) {
     let a = primary();
     for (;;) {
       if (is('!')) { p++; a = C('factorial', a); continue; }
+      if (is('%')) { p++; a = B('*', a, PCT); continue; }
       if (is('[') && (a.t === 'var' || a.t === 'index' || a.t === 'list' || a.t === 'range')) { const ix = primary(); a = {t: 'index', a, i: ix.t === 'list' && ix.items.length === 1 ? ix.items[0] : ix}; continue; }
       return a;
     }
@@ -595,7 +601,7 @@ function parse(src, userFns) {
       if (userFns.has(t.v)) {
         let k = 0; while (is("'")) { p++; k++; }
         if (is('(')) { const args = parenArgs(); return k ? {t: 'dcall', f: t.v, k, args} : {t: 'call', f: t.v, args, user: true}; }
-        if (k) throw new MErr(`Write ${t.v}${"'".repeat(k)}(x) with brackets`);
+        if (k) throw new MErr(`Write $${varTex(t.v)}${"'".repeat(k)}(x)$ with brackets`);
       }
       let k = 0; while (is("'")) { p++; k++; }
       if (k) return {t: 'prime', n: t.v, k};
@@ -614,17 +620,17 @@ function parse(src, userFns) {
         p++; const s = absD; absD = 0;
         const items = []; let dots = -1;
         while (!is(']')) {
-          if (!peek()) throw new MErr('Close the list with ]', {incomplete: true});
+          if (!peek()) throw new MErr('Close the list with $]$', {incomplete: true});
           if (is('...')) { p++; dots = items.length; if (is(',')) p++; continue; }
           items.push(cond());
           if (is(',')) { p++; continue; }
-          if (!is('...') && !is(']')) throw new MErr(`Unexpected “${show(peek())}” in the list`);
+          if (!is('...') && !is(']')) throw new MErr(`Unexpected ${show(peek())} in the list`);
         }
         p++; absD = s;
         if (dots >= 0) {
           if (dots === 1 && items.length === 2) return {t: 'range', lo: items[0], hi: items[1]};
           if (dots === 2 && items.length === 3) return {t: 'range', lo: items[0], hi: items[2], step: B('-', items[1], items[0])};
-          throw new MErr('Write a range like [1...10] or [0, 2, ..., 20]');
+          throw new MErr('Write a range like $[1\\ldots10]$ or $[0,2,\\ldots,20]$');
         }
         if (items.length && items.every(x => x.t === 'list')) { const w = items[0].items.length; if (items.some(x => x.items.length !== w)) throw new MErr('Every row of the matrix needs the same number of entries'); return {t: 'mat', rows: items.map(x => x.items)}; }
         return {t: 'list', items};
@@ -651,11 +657,11 @@ function parse(src, userFns) {
         if (/^([pbBvV]?matrix|array|smallmatrix)$/.test(env)) {
           const rows = [[]];
           while (!is('end')) {
-            if (!peek()) throw new MErr(`Finish the matrix with \\end{${env}}`, {incomplete: true});
+            if (!peek()) throw new MErr(`Finish the matrix with $\\texttt{\\textbackslash end\\{${env}\\}}$`, {incomplete: true});
             if (is('&')) { p++; continue; }
             if (is('nl')) { p++; rows.push([]); continue; }
             rows[rows.length - 1].push(expr());
-            if (!is('&') && !is('nl') && !is('end')) throw new MErr(`Unexpected “${show(peek())}” in the matrix`);
+            if (!is('&') && !is('nl') && !is('end')) throw new MErr(`Unexpected ${show(peek())} in the matrix`);
           }
           p++; absD = s;
           if (!rows[rows.length - 1].length) rows.pop();
@@ -666,7 +672,7 @@ function parse(src, userFns) {
         if (env === 'cases') {
           const cases = []; let other = null;
           while (!is('end')) {
-            if (!peek()) throw new MErr('Finish with \\end{cases}', {incomplete: true});
+            if (!peek()) throw new MErr('Finish with $\\texttt{\\textbackslash end\\{cases\\}}$', {incomplete: true});
             if (is('nl')) { p++; continue; }
             const v = expr(); if (is(',')) p++;
             let c = null;
@@ -676,13 +682,13 @@ function parse(src, userFns) {
           p++; absD = s;
           return {t: 'piece', cases, other};
         }
-        throw new MErr(`\\begin{${env}} is not something Mathpad can calculate. Put one equation on each line.`);
+        throw new MErr(`$\\texttt{\\textbackslash begin\\{${env}\\}}$ is not something Mathpad can calculate. Put one equation on each line.`);
       }
       if (t.v === '|') { p++; absD++; const a = expr(); absD--; eat('|'); return C('abs', a); }
       if (t.v === 'lfloor') { p++; return C('floor', inner('rfloor')); }
       if (t.v === 'lceil') { p++; return C('ceil', inner('rceil')); }
     }
-    throw new MErr(`Unexpected “${show(t)}”`);
+    throw new MErr(`Unexpected ${show(t)}`);
   }
   function derivArg() { if (is('(')) { p++; return inner(')'); } return chain(); }
   function func() {
@@ -747,36 +753,36 @@ function parse(src, userFns) {
         else if (t.k === 'cmd' && t.v === 'int') pend++;
         else if (t.k === 'id' && t.v === 'd' && T[j + 1]?.k === 'id' && depth === 0) { if (pend === 0) { kd = j; break; } pend--; j++; }
       }
-      if (kd < 0) throw new MErr('End the integral with dx (or dt, dθ…)');
+      if (kd < 0) throw new MErr('End the integral with $dx$ (or $dt$, $d\\theta$, $\\ldots$)');
       const v = T[kd + 1].v, save = stop; stop = kd;
       const e = expr();
-      if (p !== kd) throw new MErr(`Unexpected “${show(T[p])}” in the integral`);
+      if (p !== kd) throw new MErr(`Unexpected ${show(T[p])} in the integral`);
       stop = save; p = kd + 2;
-      if ((lo == null) !== (hi == null)) throw new MErr('Give both integral limits, like \\int_0^1 … dx');
+      if ((lo == null) !== (hi == null)) throw new MErr('Give both integral limits, like $\\int_0^1 \\cdots\\,dx$');
       if (lo == null) return {t: 'iint', e, v};
       return {t: 'int', lo, hi, e, v};
     }
     if (c === 'sum' || c === 'prod') {
-      if (!is('_')) throw new MErr(`Write the range, like \\${c}_{n=1}^{10}`);
+      if (!is('_')) throw new MErr(`Write the range, like $\\${c}_{n=1}^{10}$`);
       p++;
       const close = is('{') ? '}' : is('(') ? ')' : null;
       if (close) p++;
-      const vt = peek(); if (!vt || vt.k !== 'id') throw new MErr('Name the counter, like n=1');
+      const vt = peek(); if (!vt || vt.k !== 'id') throw new MErr('Name the counter, like $n=1$');
       p++; eat('=');
       const s = absD; absD = 0;
       const lo = close ? expr() : primary();
       absD = s; if (close) eat(close);
-      if (!is('^')) throw new MErr(`Give the upper limit, like \\${c}_{n=1}^{10}`);
+      if (!is('^')) throw new MErr(`Give the upper limit, like $\\${c}_{n=1}^{10}$`);
       p++;
       const hi = boundArg();
       return {t: c, v: vt.v, lo, hi, e: chain()};
     }
     if (c === 'lim') {
-      if (!is('_')) throw new MErr('Write the limit like \\lim_{x \\to 0}');
+      if (!is('_')) throw new MErr('Write the limit like $\\lim_{x \\to 0}$');
       p++;
       const close = is('{') ? '}' : is('(') ? ')' : null;
       if (close) p++;
-      const vt = peek(); if (!vt || vt.k !== 'id') throw new MErr('Name the variable, like x \\to 0');
+      const vt = peek(); if (!vt || vt.k !== 'id') throw new MErr('Name the variable, like $x \\to 0$');
       p++; eat('to');
       const s = absD; absD = 0;
       let dir = 0;
@@ -799,7 +805,7 @@ function parse(src, userFns) {
       if (close) eat(close);
       return {t: 'lim', v: vt.v, to, dir, e: chain()};
     }
-    throw new MErr('Cannot use \\' + c + ' here');
+    throw new MErr('Cannot use ' + mc(c) + ' here');
   }
   return statement();
 }
@@ -936,14 +942,14 @@ function D(n, v, ctx) {
 function expand(n, ctx, depth = 0) {
   if (depth > 40) throw new MErr('Functions refer to each other too deeply');
   if (n.t === 'call' && n.user) {
-    const f = ctx.fns[n.f]; if (!f) throw new MErr(`${n.f} is not defined`, {undef: n.f});
+    const f = ctx.fns[n.f]; if (!f) throw new MErr(`${mv(n.f)} is not defined`, {undef: n.f});
     if (!f.body) throw NOTSYM;
     const args = n.args.map(a => expand(a, ctx, depth));
-    if (args.length !== f.params.length) throw new MErr(`${n.f} takes ${f.params.length} input${f.params.length > 1 ? 's' : ''}`);
+    if (args.length !== f.params.length) throw new MErr(`${mv(n.f)} takes $${f.params.length}$ input${f.params.length > 1 ? 's' : ''}`);
     return expand(subst(f.body, f.params, args), ctx, depth + 1);
   }
   if (n.t === 'dcall') {
-    const f = ctx.fns[n.f]; if (!f) throw new MErr(`${n.f} is not defined`, {undef: n.f});
+    const f = ctx.fns[n.f]; if (!f) throw new MErr(`${mv(n.f)} is not defined`, {undef: n.f});
     if (!f.body) throw NOTSYM;
     let body = expand(f.body, ctx, depth + 1);
     for (let i = 0; i < n.k; i++) body = simp(D(body, f.params[0], ctx));
@@ -1014,7 +1020,7 @@ function compile(n, ctx) {
     case 'var': {
       const name = n.n;
       if (name === '°') { const v = ctx.deg ? 1 : Math.PI / 180; return () => v; }
-      return s => { const v = s[name]; if (v === undefined) throw new MErr(`“${name.replace('_', '')}” is not defined`, {undef: name}); return v; };
+      return s => { const v = s[name]; if (v === undefined) throw new MErr(`${mv(name)} is not defined`, {undef: name}); return v; };
     }
     case 'neg': { const a = c(n.a); return s => { const x = a(s); return typeof x === 'number' ? -x : gneg(x); }; }
     case 'bin': {
@@ -1033,7 +1039,7 @@ function compile(n, ctx) {
     case 'mat': { const rows = n.rows.map(r => r.map(c)); return s => new Mat(rows.map(r => r.map(f => { const v = f(s); if (typeof v !== 'number') throw new MErr('Matrix entries must be numbers'); return v; }))); }
     case 'index': {
       const a = c(n.a), i = c(n.i);
-      return s => { const L = a(s), k = i(s); if (L instanceof Mat) { const at = j => L.a[Math.round(j) - 1]; return isL(k) ? new Mat(k.map(at)) : new Mat([at(k)]); } if (!isL(L)) throw new MErr('Only lists can be indexed, like L[1]'); const at = j => L[Math.round(j) - 1] ?? NaN; return isL(k) ? k.map(at) : at(k); };
+      return s => { const L = a(s), k = i(s); if (L instanceof Mat) { const at = j => L.a[Math.round(j) - 1]; return isL(k) ? new Mat(k.map(at)) : new Mat([at(k)]); } if (!isL(L)) throw new MErr('Only lists can be indexed, like $L[1]$'); const at = j => L[Math.round(j) - 1] ?? NaN; return isL(k) ? k.map(at) : at(k); };
     }
     case 'piece': {
       const cs = n.cases.map(k => [c(k.c), c(k.v)]), o = n.other ? c(n.other) : null;
@@ -1043,15 +1049,15 @@ function compile(n, ctx) {
     case 'cmp': { const items = n.items.map(c), ops = n.ops; return s => { let x = qv(items[0](s)); for (let k = 0; k < ops.length; k++) { const y = qv(items[k + 1](s)); if (!cmpOp(ops[k], x, y)) return 0; x = y; } return 1; }; }
     case 'logic': { const a = c(n.a), b = c(n.b); return n.op === 'and' ? s => (a(s) && b(s) ? 1 : 0) : s => (a(s) || b(s) ? 1 : 0); }
     case 'unit': { const u = unitOf(n.u); if (!u) throw new MErr(`Unknown unit $\\mathrm{${n.u}}$`); const q = mkQ(u[0], u[1]); return () => q; }
-    case 'prime': { const name = n.n + "'".repeat(n.k); return s => { const v = s[name]; if (v === undefined) throw new MErr(`${name} only has a value inside a differential equation`, {undef: name}); return v; }; }
+    case 'prime': { const name = n.n + "'".repeat(n.k); return s => { const v = s[name]; if (v === undefined) throw new MErr(`${mv(name)} only has a value inside a differential equation`, {undef: name}); return v; }; }
     case 'iint': throw new MErr('An integral without limits needs its own line', {cas: true});
     case 'conv': case 'reg': throw new MErr('This needs its own line');
     case 'call': {
       const args = n.args.map(c);
       if (n.user) {
         const f = ctx.fns[n.f];
-        if (!f) throw new MErr(`${n.f} is not defined`, {undef: n.f});
-        if (args.length !== f.params.length) throw new MErr(`${n.f} takes ${f.params.length} input${f.params.length > 1 ? 's' : ''}`);
+        if (!f) throw new MErr(`${mv(n.f)} is not defined`, {undef: n.f});
+        if (args.length !== f.params.length) throw new MErr(`${mv(n.f)} takes $${f.params.length}$ input${f.params.length > 1 ? 's' : ''}`);
         return s => f.call(args.map(a => a(s)));
       }
       const k = ctx.deg ? Math.PI / 180 : 1, ik = 1 / k;
@@ -1064,15 +1070,15 @@ function compile(n, ctx) {
         min: Math.min, max: Math.max, mod: (a, b) => ((a % b) + b) % b, gcd: (...xs) => xs.reduce(gcd2), lcm: (...xs) => xs.reduce((a, b) => Math.abs(a * b) / gcd2(a, b)),
         nCr, nPr: (n2, r) => nCr(n2, r) * gamma(r + 1), factorial: x => gamma(x + 1)
       };
-      if (CAS_FNS.has(n.f) && n.f !== 'eig') throw new MErr(`${n.f} needs its own line`, {cas: true});
+      if (CAS_FNS.has(n.f) && n.f !== 'eig') throw new MErr(`${mf(n.f)} needs its own line`, {cas: true});
       if (n.f === 'min' || n.f === 'max') { const pick = n.f === 'min' ? Math.min : Math.max; return s => { const xs = args.map(a => a(s)); return xs.length === 1 && isL(xs[0]) ? nums(xs[0]).reduce((m, v) => pick(m, v), n.f === 'min' ? Infinity : -Infinity) : xs.some(isL) ? liftN(pick)(...xs) : pick(...xs.map(qv)); }; }
       if (n.f === 're' || n.f === 'conj') { const a = args[0]; return s => a(s); }
       if (n.f === 'im') return () => 0;
       if (n.f === 'arg') { const a = args[0]; return s => (a(s) < 0 ? Math.PI : 0); }
       if (n.f === 'eig') { const a = args[0]; return s => { const e = matEig(asMat(a(s))); if (e.im.some(v => Math.abs(v) > 1e-9)) throw new MErr('The eigenvalues are complex', {cas: true}); return e.re; }; }
-      if (n.f === 'histogram') throw new MErr('histogram needs its own line');
+      if (n.f === 'histogram') throw new MErr('$\\operatorname{histogram}$ needs its own line');
       if (LISTFNS[n.f] && !BI[n.f]) { const f = LISTFNS[n.f]; return s => f(...args.map(a => a(s))); }
-      const f = BI[n.f]; if (!f) throw new MErr(`Unknown function ${n.f}`);
+      const f = BI[n.f]; if (!f) throw new MErr(`Unknown function ${mf(n.f)}`);
       const Qf = {sqrt: q => mkQ(Math.sqrt(q.v), q.d.map(e => e / 2)), cbrt: q => mkQ(Math.cbrt(q.v), q.d.map(e => e / 3)), abs: q => new Q(Math.abs(q.v), q.d)}[n.f];
       if (args.length === 1) { const a = args[0], L = lift1(f); return s => { const x = a(s); return typeof x === 'number' ? f(x) : Qf && x instanceof Q ? Qf(x) : L(x); }; }
       const LN = liftN(f);
@@ -1090,7 +1096,7 @@ function compile(n, ctx) {
           return s => { const xs = args.map(a => a(s)); return nderiv(x => f.call([x, ...xs.slice(1)]), xs[0], n.k); };
         }
         const body = c(n.e);
-        return s => { const s2 = scopeWith(s, v); const x0 = s[v]; if (x0 === undefined) throw new MErr(`“${v}” is not defined`, {undef: v}); return nderiv(x => { s2[v] = x; return body(s2); }, x0, n.k); };
+        return s => { const s2 = scopeWith(s, v); const x0 = s[v]; if (x0 === undefined) throw new MErr(`${mv(v)} is not defined`, {undef: v}); return nderiv(x => { s2[v] = x; return body(s2); }, x0, n.k); };
       }
     }
     case 'int': {
@@ -1176,6 +1182,7 @@ function rawTex(n) {
       const {a, b} = n;
       if (n.op === '+') return tex(a, 1) + '+' + tex(b, 1);
       if (n.op === '-') return tex(a, 1) + '-' + tex(b, 2);
+      if (n.op === '*' && (b.pct || a.pct)) return tex(b.pct ? a : b, 3) + '\\%';
       if (n.op === '*') { const L = tex(a, 2), R = tex(b, b.t === 'bin' && b.op === '*' ? 2 : 3); return L + (isUnitNode(b) ? '\\,' : startsNum(b) || (a.t === 'num' && b.t === 'num') ? '\\cdot ' : ' ') + R; }
       if (n.op === '/') return `\\frac{${tex(a)}}{${tex(b)}}`;
       if (n.op === '^') {
@@ -1305,7 +1312,7 @@ function bmap2(f, x, y) {
 const lift1 = f => x => typeof x === 'number' ? f(x) : isL(x) ? x.map(v => typeof v === 'number' ? f(v) : lift1(f)(v)) : x instanceof Mat ? x.map(f) : f(qv(x));
 const liftN = f => (...xs) => xs.some(isL) ? (xs.length === 2 ? bmap2((a, b) => f(a, b), xs[0], xs[1]) : xs.find(isL).map((_, i) => f(...xs.map(x => isL(x) ? x[i] : x)))) : f(...xs.map(qv));
 function matMul(A, B) {
-  if (A.c !== B.r) throw new MErr(`Cannot multiply a ${A.r}×${A.c} matrix by a ${B.r}×${B.c} matrix`);
+  if (A.c !== B.r) throw new MErr(`Cannot multiply a $${A.r}\\times${A.c}$ matrix by a $${B.r}\\times${B.c}$ matrix`);
   return new Mat(A.a.map(row => B.a[0].map((_, j) => row.reduce((s, v, k) => s + v * B.a[k][j], 0))));
 }
 function matInv(A) {
@@ -1313,7 +1320,7 @@ function matInv(A) {
   const M = A.a.map((row, i) => [...row, ...Mat.id(n).a[i]]);
   for (let c = 0; c < n; c++) {
     let p = c; for (let i = c + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[p][c])) p = i;
-    if (Math.abs(M[p][c]) < 1e-12) throw new MErr('This matrix is not invertible (its determinant is 0)');
+    if (Math.abs(M[p][c]) < 1e-12) throw new MErr('This matrix is not invertible (its determinant is $0$)');
     [M[c], M[p]] = [M[p], M[c]]; const pv = M[c][c]; M[c] = M[c].map(v => v / pv);
     for (let i = 0; i < n; i++) if (i !== c) { const k = M[i][c]; M[i] = M[i].map((v, j) => v - k * M[c][j]); }
   }
@@ -1412,7 +1419,7 @@ function qOp(op, x, y) {
 const gneg = x => typeof x === 'number' ? -x : isL(x) ? x.map(gneg) : x instanceof Mat ? x.map(v => -v) : x instanceof Q ? new Q(-x.v, x.d) : NaN;
 
 // ---- list and statistics functions ----
-const nums = L => { if (!isL(L)) throw new MErr('That needs a list, like [1, 2, 3]'); return L.filter(v => typeof v === 'number' && !Number.isNaN(v)); };
+const nums = L => { if (!isL(L)) throw new MErr('That needs a list, like $[1,2,3]$'); return L.filter(v => typeof v === 'number' && !Number.isNaN(v)); };
 const lsum = L => { let s = 0; for (const v of nums(L)) s += v; return s; };
 const lmean = L => { const a = nums(L); return a.length ? lsum(a) / a.length : NaN; };
 const lvar = (L, pop) => { const a = nums(L), m = lmean(a); let s = 0; for (const v of a) s += (v - m) ** 2; return s / (a.length - (pop ? 0 : 1)); };
@@ -1699,7 +1706,7 @@ function numericRoots(fn, lo = -100, hi = 100, n = 4000) {
 // =================== algebra engine: SymPy in Pyodide, in a Web Worker ===================
 const CAS = (() => {
   const VER = '0.29.5', BASE = `https://cdn.jsdelivr.net/pyodide/v${VER}/full/`;
-  const PY = "# Mathpad algebra helpers. Runs inside Pyodide in a Web Worker.\n# Requests come from Mathpad's own LaTeX parser as Python expressions over\n# SymPy names, with every user symbol spelled v_<name>.\nimport json\nimport math\nfrom sympy import *\nfrom sympy.core.relational import Relational\nfrom sympy.integrals import manualintegrate as MI\n\nclass _NS(dict):\n    def __missing__(self, k):\n        if k.startswith('v_'):\n            s = Symbol(k[2:], real=REAL[0])\n            self[k] = s\n            return s\n        raise KeyError(k)\n\nREAL = [True]\n_G = {k: v for k, v in globals().items() if not k.startswith('_')}\n_G['__builtins__'] = {}\n_G['Eq'] = lambda a, b: Equality(a, b, evaluate=False)\n\ndef _ev(code, real=True):\n    REAL[0] = real\n    return eval(code, _G, _NS())\n\ndef L(e):\n    return latex(e, ln_notation=True, inv_trig_style='power')\n\ndef _u(e):\n    # show integration dummies as plain u\n    try:\n        return e.xreplace({d: Symbol(d.name.lstrip('_') or 'u') for d in e.atoms(Dummy)})\n    except Exception:\n        return e\n\ndef num_of(e):\n    try:\n        v = complex(N(e, 15))\n        if abs(v.imag) < 1e-12 * max(1, abs(v.real)):\n            return v.real\n    except Exception:\n        pass\n    return None\n\ndef out(e, steps=None, extra=None):\n    r = {'tex': L(e) if not isinstance(e, str) else e, 'steps': steps or []}\n    if not isinstance(e, str):\n        v = num_of(e)\n        if v is not None and math.isfinite(v):\n            r['num'] = v\n        elif v is not None and math.isinf(v):\n            r['inf'] = 1 if v > 0 else -1  # JSON has no Infinity\n    if extra:\n        r.update(extra)\n    return r\n\n# ---------------- integration steps ----------------\nDESC = {\n    'ConstantRule': 'The integral of a constant $c$ is $c\\\\,{x}$.',\n    'PowerRule': 'Power rule: $\\\\int {x}^n\\\\,d{x} = \\\\frac{{x}^{n+1}}{n+1}$.',\n    'NestedPowRule': 'Power rule for a nested power.',\n    'AddRule': 'Integrate term by term.',\n    'ExpRule': 'The integral of an exponential: $\\\\int a^{x}\\\\,d{x} = \\\\frac{a^{x}}{\\\\ln a}$, and $\\\\int e^{x}\\\\,d{x} = e^{x}$.',\n    'ReciprocalRule': 'The integral of $\\\\frac{1}{{x}}$ is $\\\\ln|{x}|$.',\n    'SinRule': 'The integral of $\\\\sin {x}$ is $-\\\\cos {x}$.',\n    'CosRule': 'The integral of $\\\\cos {x}$ is $\\\\sin {x}$.',\n    'SecTanRule': 'The integral of $\\\\sec {x}\\\\tan {x}$ is $\\\\sec {x}$.',\n    'CscCotRule': 'The integral of $\\\\csc {x}\\\\cot {x}$ is $-\\\\csc {x}$.',\n    'Sec2Rule': 'The integral of $\\\\sec^2 {x}$ is $\\\\tan {x}$.',\n    'Csc2Rule': 'The integral of $\\\\csc^2 {x}$ is $-\\\\cot {x}$.',\n    'SinhRule': 'The integral of $\\\\sinh {x}$ is $\\\\cosh {x}$.',\n    'CoshRule': 'The integral of $\\\\cosh {x}$ is $\\\\sinh {x}$.',\n    'ArctanRule': 'This is an arctangent form: $\\\\int \\\\frac{d{x}}{a^2+{x}^2} = \\\\frac{1}{a}\\\\arctan\\\\frac{{x}}{a}$.',\n    'ArcsinRule': 'This is an arcsine form: $\\\\int \\\\frac{d{x}}{\\\\sqrt{1-{x}^2}} = \\\\arcsin {x}$.',\n    'ArcsinhRule': 'This is an inverse hyperbolic sine form.',\n    'DontKnowRule': 'No elementary method was found for this part.',\n    'DerivativeRule': 'The integral of a derivative is the function itself.',\n    'CompleteSquareRule': 'Complete the square in the denominator.',\n    'PiecewiseRule': 'Integrate each piece separately.',\n    'HeavisideRule': 'Integrate the step function piece by piece.',\n    'ErfRule': 'This integral is an error function.',\n}\n\ndef _fields(rule):\n    import dataclasses\n    return {f.name: getattr(rule, f.name) for f in dataclasses.fields(rule)}\n\ndef isteps(rule, out_, depth=0):\n    if len(out_) > 60:\n        return\n    name = type(rule).__name__\n    x = _u(rule.variable)\n    ig = _u(rule.integrand)\n    try:\n        res = _u(rule.eval())\n    except Exception:\n        res = None\n    eq = '\\\\int %s\\\\,d%s' % (L(ig), L(x)) + (' = ' + L(res) if res is not None else '')\n    f = _fields(rule)\n    if name == 'AlternativeRule':\n        alts = f.get('alternatives') or []\n        if alts:\n            return isteps(alts[0], out_, depth)\n    if name == 'URule':\n        u = _u(f['u_var']); uf = f['u_func']\n        du = diff(uf, rule.variable)\n        out_.append({'d': depth, 't': 'Substitute $%s = %s$, so $d%s = %s\\\\,d%s$.' % (L(u), L(uf), L(u), L(du), L(x)), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        out_.append({'d': depth + 1, 't': 'Put $%s = %s$ back in.' % (L(u), L(uf))})\n        return\n    if name == 'PartsRule':\n        out_.append({'d': depth, 't': 'Integrate by parts, $\\\\int u\\\\,dv = uv - \\\\int v\\\\,du$, with $u = %s$ and $dv = %s\\\\,d%s$.' % (L(f['u']), L(f['dv']), L(x)), 'm': eq})\n        if f.get('v_step') is not None:\n            isteps(f['v_step'], out_, depth + 1)\n        if f.get('second_step') is not None:\n            isteps(f['second_step'], out_, depth + 1)\n        return\n    if name == 'CyclicPartsRule':\n        out_.append({'d': depth, 't': 'Integrating by parts twice brings back the same integral, so solve for it.', 'm': eq})\n        return\n    if name == 'ConstantTimesRule':\n        out_.append({'d': depth, 't': 'Take the constant $%s$ outside the integral.' % L(f['constant']), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'RewriteRule':\n        out_.append({'d': depth, 't': 'Rewrite the integrand as $%s$.' % L(_u(f['rewritten'])), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'TrigSubstitutionRule':\n        out_.append({'d': depth, 't': 'Use the trigonometric substitution $%s = %s$.' % (L(x), L(_u(f['func']))), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'AddRule':\n        out_.append({'d': depth, 't': DESC['AddRule'], 'm': eq})\n        for s in f['substeps']:\n            isteps(s, out_, depth + 1)\n        return\n    d = DESC.get(name)\n    if d is None:\n        d = 'Use the %s rule.' % name.replace('Rule', '').lower()\n    out_.append({'d': depth, 't': d.replace('{x}', L(x)), 'm': eq})\n    for k, v in f.items():\n        if isinstance(v, MI.Rule) and k not in ('integrand', 'variable'):\n            isteps(v, out_, depth + 1)\n\ndef op_integrate(q):\n    e = _ev(q['expr']); x = _ev(q['var'])\n    steps = []\n    try:\n        isteps(MI.integral_steps(e, x), steps)\n    except Exception:\n        steps = []\n    if 'lo' in q:\n        lo = _ev(q['lo']); hi = _ev(q['hi'])\n        F = integrate(e, x)\n        r = integrate(e, (x, lo, hi))\n        if not r.has(Integral) and not F.has(Integral):\n            steps.append({'d': 0, 't': 'Evaluate the antiderivative at the limits.', 'm': '\\\\Big[%s\\\\Big]_{%s}^{%s} = %s' % (L(F), L(lo), L(hi), L(r))})\n        return out(r, steps)\n    F = integrate(e, x)\n    if F.has(Integral):\n        return out(L(F), steps, {'unevaluated': True})\n    return out(L(F) + ' + C', steps, {'num': None})\n\n# ---------------- solving ----------------\ndef _sol_tex(x, sols):\n    return ',\\\\quad '.join('%s = %s' % (L(x), L(s)) for s in sols)\n\ndef op_solve(q):\n    real = True\n    eqs = [_ev(s) for s in q['eqs']]\n    vs = [_ev(v) for v in q.get('vars', [])]\n    if any(e is S.false for e in eqs):\n        return out('\\\\text{no real solution}', [{'d': 0, 't': 'This can never be true for real numbers.'}])\n    if eqs and all(e is S.true for e in eqs):\n        return out('\\\\text{true for every real number}', [])\n    fs = [(e.lhs - e.rhs) if isinstance(e, Equality) else e for e in eqs]\n    if any(isinstance(e, Relational) and not isinstance(e, Equality) for e in eqs):\n        x = vs[0] if vs else sorted(set().union(*[e.free_symbols for e in eqs]), key=str)[0]\n        r = reduce_inequalities(eqs, [x])\n        steps = [{'d': 0, 't': 'Solve the inequality for $%s$.' % L(x)}]\n        try:\n            st = r.as_set()\n            parts = list(st.args) if isinstance(st, Union) else [st]\n            def piece(iv):\n                if isinstance(iv, FiniteSet):\n                    return ',\\\\ '.join('%s = %s' % (L(x), L(p)) for p in iv)\n                if not isinstance(iv, Interval):\n                    raise ValueError\n                lo, hi = iv.start, iv.end\n                if hi == oo and lo != -oo:\n                    return '%s %s %s' % (L(x), '>' if iv.left_open else '\\\\ge', L(lo))\n                a = '' if lo == -oo else '%s %s ' % (L(lo), '<' if iv.left_open else '\\\\le')\n                b = '' if hi == oo else ' %s %s' % ('<' if iv.right_open else '\\\\le', L(hi))\n                return (a + L(x) + b) if (a or b) else L(x) + '\\\\in\\\\mathbb{R}'\n            if st == S.EmptySet:\n                return out('\\\\text{no solution}', steps)\n            tex = '\\\\ \\\\text{or}\\\\ '.join(piece(p) for p in parts)\n            steps.append({'d': 0, 't': 'As intervals:', 'm': L(x) + '\\\\in ' + L(st)})\n            return out(tex, steps)\n        except Exception:\n            return out(r, steps)\n    if not vs:\n        fr = set().union(*[f.free_symbols for f in fs])\n        vs = sorted(fr, key=lambda s: (str(s) not in ('x', 'y', 'z', 't'), str(s)))[:len(fs)]\n    steps = []\n    if len(fs) == 1 and len(vs) == 1:\n        f = fs[0]; x = vs[0]\n        f = expand(f)\n        steps.append({'d': 0, 't': 'Move everything to one side.', 'm': L(Equality(f, 0, evaluate=False))})\n        n, d = fraction(together(f))\n        if d.has(x):\n            steps.append({'d': 0, 't': 'Multiply through by $%s$ (it cannot be zero).' % L(d), 'm': L(Equality(expand(n), 0, evaluate=False))})\n            f = expand(n)\n        try:\n            p = Poly(f, x)\n        except Exception:\n            p = None\n        if p is not None and p.degree() == 1 and not p.free_symbols_in_domain:\n            a, b = p.all_coeffs()\n            steps.append({'d': 0, 't': 'It is linear: $a%s + b = 0$ with $a = %s$, $b = %s$, so $%s = -\\\\frac{b}{a}$.' % (L(x), L(a), L(b), L(x)), 'm': '%s = %s' % (L(x), L(simplify(-b / a)))})\n        elif p is not None and p.degree() == 2:\n            a, b, c = p.all_coeffs()\n            D_ = simplify(b ** 2 - 4 * a * c)\n            steps.append({'d': 0, 't': 'It is quadratic: $a = %s$, $b = %s$, $c = %s$.' % (L(a), L(b), L(c))})\n            steps.append({'d': 0, 't': 'The discriminant is $b^2-4ac$.', 'm': '\\\\Delta = (%s)^2 - 4(%s)(%s) = %s' % (L(b), L(a), L(c), L(D_))})\n            steps.append({'d': 0, 't': 'Use the quadratic formula.', 'm': '%s = \\\\frac{-b \\\\pm \\\\sqrt{\\\\Delta}}{2a} = \\\\frac{%s \\\\pm \\\\sqrt{%s}}{%s}' % (L(x), L(-b), L(D_), L(2 * a))})\n            if D_.is_negative:\n                steps.append({'d': 0, 't': 'The discriminant is negative, so there are no real solutions.'})\n        elif p is not None and p.degree() > 2:\n            fa = factor(f)\n            if fa != f:\n                steps.append({'d': 0, 't': 'Factor.', 'm': L(Equality(fa, 0, evaluate=False))})\n                steps.append({'d': 0, 't': 'A product is zero when one of its factors is zero.'})\n        sols = solve(f, x)\n        if not sols:\n            ss = solveset(f, x, S.Reals)\n            if ss != S.EmptySet and not isinstance(ss, FiniteSet):\n                return out(L(x) + ' \\\\in ' + L(ss), steps)\n            xc = Symbol(str(x))\n            fc = f.xreplace({x: xc})\n            cs = solve(fc, xc)\n            if cs:\n                steps.append({'d': 0, 't': 'There are no real solutions. The complex solutions are below.'})\n                return out(_sol_tex(xc, cs), steps, {'complex': True})\n            return out('\\\\text{No solutions}', steps)\n        ss = None\n        try:\n            if f.has(sin, cos, tan):\n                ss = solveset(f, x, S.Reals)\n        except Exception:\n            ss = None\n        if ss is not None and not isinstance(ss, FiniteSet) and ss != S.EmptySet:\n            return out(L(x) + ' \\\\in ' + L(ss), steps)\n        sols = sorted(sols, key=lambda s: (num_of(s) if num_of(s) is not None else 0))\n        nums = [num_of(s) for s in sols]\n        r = out(_sol_tex(x, sols), steps)\n        r['sols'] = [{'v': str(x), 'num': v} for v in nums if v is not None]\n        return r\n    # systems\n    try:\n        A, bvec = linear_eq_to_matrix(fs, vs)\n        lin = True\n    except Exception:\n        lin = False\n    if lin:\n        M = A.row_join(bvec)\n        steps.append({'d': 0, 't': 'Write the system as an augmented matrix.', 'm': L(M)})\n        rref_steps(M, steps)\n    sols = solve(fs, vs, dict=True)\n    if not sols:\n        return out('\\\\text{No solutions}', steps)\n    lines = ['\\\\quad '.join('%s = %s' % (L(k), L(v)) for k, v in s.items()) for s in sols]\n    return out('\\\\\\\\ '.join(lines) if len(lines) > 1 else lines[0], steps)\n\n# ---------------- limits ----------------\ndef op_limit(q):\n    e = _ev(q['expr']); x = _ev(q['var']); a = _ev(q['to']); d = q.get('dir', '+-')\n    steps = []\n    if a.is_finite:\n        try:\n            v = simplify(e.subs(x, a))\n            if v.is_finite and v != nan and not v.has(zoo, nan):\n                steps.append({'d': 0, 't': 'The function is continuous here, so substitute $%s = %s$.' % (L(x), L(a)), 'm': L(v)})\n                return out(v, steps)\n        except Exception:\n            pass\n    n, dd = fraction(together(e))\n    cur_n, cur_d = n, dd\n    dirs = '+' if d == '+-' else d\n    for _ in range(4):\n        if not cur_d.has(x):\n            break\n        try:\n            ln = limit(cur_n, x, a, dirs); ld = limit(cur_d, x, a, dirs)\n        except Exception:\n            break\n        zero = ln == 0 and ld == 0\n        infy = ln.is_infinite and ld.is_infinite\n        if not (zero or infy):\n            break\n        form = '\\\\frac{0}{0}' if zero else '\\\\frac{\\\\infty}{\\\\infty}'\n        cur_n, cur_d = simplify(diff(cur_n, x)), simplify(diff(cur_d, x))\n        steps.append({'d': 0, 't': 'This has the form $%s$, so use L\\'H\\u00f4pital\\'s rule: differentiate the top and the bottom.' % form,\n                      'm': '\\\\lim_{%s\\\\to %s}\\\\frac{%s}{%s}' % (L(x), L(a), L(cur_n), L(cur_d))})\n    if d == '+-':\n        try:\n            r = limit(e, x, a, '+-')\n        except Exception:\n            lp = limit(e, x, a, '+'); lm = limit(e, x, a, '-')\n            steps.append({'d': 0, 't': 'The one-sided limits differ: from the left it is $%s$ and from the right it is $%s$.' % (L(lm), L(lp))})\n            return out('\\\\text{does not exist}', steps, {'left': L(lm), 'right': L(lp)})\n    else:\n        r = limit(e, x, a, d)\n    if steps:\n        steps.append({'d': 0, 't': 'Evaluate the limit.', 'm': L(r)})\n    return out(r, steps)\n\n# ---------------- matrices ----------------\ndef rref_steps(M, steps, limit_=40):\n    M = Matrix(M)\n    rows, cols = M.shape\n    r = 0\n    for c in range(cols):\n        if r >= rows:\n            break\n        piv = None\n        for i in range(r, rows):\n            if simplify(M[i, c]) != 0:\n                piv = i; break\n        if piv is None:\n            continue\n        if piv != r:\n            M.row_swap(piv, r)\n            steps.append({'d': 1, 't': 'Swap $R_{%d}$ and $R_{%d}$.' % (r + 1, piv + 1), 'm': L(M)})\n        p = M[r, c]\n        if p != 1:\n            M[r, :] = (M[r, :] / p).applyfunc(simplify)\n            steps.append({'d': 1, 't': '$R_{%d} \\\\to %s R_{%d}$' % (r + 1, L(1 / p), r + 1), 'm': L(M)})\n        for i in range(rows):\n            if i != r and simplify(M[i, c]) != 0:\n                k = M[i, c]\n                M[i, :] = (M[i, :] - k * M[r, :]).applyfunc(simplify)\n                sg, kk = ('+', -k) if (k.is_number and k < 0) else ('-', k)\n                ks = '' if kk == 1 else (L(kk) if kk.is_Atom else '(%s)' % L(kk))\n                steps.append({'d': 1, 't': '$R_{%d} \\\\to R_{%d} %s %s R_{%d}$' % (i + 1, i + 1, sg, ks, r + 1), 'm': L(M)})\n                if len(steps) > limit_:\n                    return M\n        r += 1\n    return M\n\ndef op_matrix(q):\n    A = _ev(q['m'])\n    fn = q['fn']\n    steps = []\n    if fn == 'det':\n        if A.shape == (2, 2):\n            a, b, c, d = A\n            steps.append({'d': 0, 't': 'For a $2\\\\times2$ matrix, $\\\\det = ad - bc$.', 'm': '(%s)(%s) - (%s)(%s)' % (L(a), L(d), L(b), L(c))})\n        elif A.shape[0] == A.shape[1] and A.shape[0] <= 4:\n            terms = []\n            for j in range(A.shape[1]):\n                terms.append('%s%s\\\\det%s' % ('+' if j % 2 == 0 else '-', '(%s)' % L(A[0, j]), L(A.minor_submatrix(0, j))))\n            steps.append({'d': 0, 't': 'Expand along the first row.', 'm': ' '.join(terms).lstrip('+')})\n        return out(simplify(A.det()), steps)\n    if fn == 'inv':\n        if A.det() == 0:\n            return out('\\\\text{not invertible (determinant is 0)}', [{'d': 0, 't': 'The determinant is $0$, so there is no inverse.'}])\n        if A.shape == (2, 2):\n            a, b, c, d = A\n            steps.append({'d': 0, 't': 'For a $2\\\\times2$ matrix, swap $a$ and $d$, negate $b$ and $c$, and divide by the determinant.',\n                          'm': '\\\\frac{1}{%s}%s' % (L(A.det()), L(Matrix([[d, -b], [-c, a]])))})\n        else:\n            n = A.shape[0]\n            steps.append({'d': 0, 't': 'Row reduce $[A\\\\mid I]$ until the left side is $I$.', 'm': L(A.row_join(eye(n)))})\n            rref_steps(A.row_join(eye(n)), steps)\n        return out(simplify(A.inv()), steps)\n    if fn == 'rref':\n        steps.append({'d': 0, 't': 'Start with the matrix.', 'm': L(A)})\n        R = rref_steps(A, steps)\n        return out(A.rref()[0], steps, {'rank': int(A.rank())})\n    if fn == 'eig':\n        lam = Symbol('lambda')\n        n = A.shape[0]\n        cp = factor((A - lam * eye(n)).det())\n        steps.append({'d': 0, 't': 'Solve the characteristic equation $\\\\det(A - \\\\lambda I) = 0$.', 'm': '%s = 0' % L(cp)})\n        parts = []\n        for k, (val, mult, vecs) in enumerate(A.eigenvects()):\n            vt = ',\\\\ '.join(L(simplify(v)) for v in vecs)\n            parts.append('\\\\lambda_{%d} = %s%s,\\\\quad \\\\mathbf{v} = %s' % (k + 1, L(val), '\\\\ (\\\\times %d)' % mult if mult > 1 else '', vt))\n            steps.append({'d': 1, 't': 'For $\\\\lambda = %s$, solve $(A - \\\\lambda I)\\\\mathbf{v} = 0$.' % L(val), 'm': vt})\n        return out('\\\\begin{gathered}' + '\\\\\\\\ '.join(parts) + '\\\\end{gathered}', steps)\n    if fn == 'transpose':\n        return out(A.T)\n    if fn == 'rank':\n        return out(Integer(A.rank()))\n    if fn == 'trace':\n        return out(A.trace())\n    if fn == 'charpoly':\n        lam = Symbol('lambda')\n        return out(factor((A - lam * eye(A.shape[0])).det()))\n    if fn == 'nullspace':\n        ns = A.nullspace()\n        return out(',\\\\ '.join(L(v) for v in ns) if ns else '\\\\{\\\\mathbf{0}\\\\}')\n    raise ValueError(fn)\n\n# ---------------- everything else ----------------\ndef op_simple(q):\n    e = _ev(q['expr'], q.get('real', True))\n    fn = q['fn']\n    if fn == 'expand':\n        r = expand(e)\n    elif fn == 'factor':\n        r = factor(e)\n    elif fn == 'simplify':\n        r = simplify(e)\n    elif fn == 'apart':\n        r = apart(e)\n    elif fn == 'together':\n        r = together(e)\n    elif fn == 'cancel':\n        r = cancel(e)\n    elif fn == 'trigsimp':\n        r = trigsimp(e)\n    elif fn == 'expandtrig':\n        r = expand_trig(e)\n    elif fn == 'exact':\n        r = e.doit() if hasattr(e, 'doit') else e\n        r = nsimplify(r, rational=False) if isinstance(r, Float) else r\n        if r.has(Integral, Sum, Limit, Product):\n            raise ValueError('no closed form')\n        r = simplify(r) if len(str(r)) < 400 else r\n    else:\n        raise ValueError(fn)\n    st = []\n    if fn in ('expand', 'factor', 'simplify', 'apart') and r != e:\n        st.append({'d': 0, 't': {'expand': 'Multiply out every bracket and collect like terms.', 'factor': 'Factor over the rationals.', 'simplify': 'Simplify.', 'apart': 'Split into partial fractions.'}[fn], 'm': '%s = %s' % (L(e), L(r))})\n    return out(r, st)\n\ndef op_series(q):\n    e = _ev(q['expr']); x = _ev(q['var']); a = _ev(q.get('at', '0')); n = int(q.get('n', 6))\n    r = series(e, x, a, n).removeO()\n    return out(r, [{'d': 0, 't': 'Taylor series: $\\\\sum \\\\frac{f^{(k)}(a)}{k!}(%s-a)^k$ up to order %d.' % (L(x), n - 1)}])\n\ndef op_dsolve(q):\n    x = Symbol(q['x'], real=True)\n    yf = Function(q['f'])\n    _G['_Y'] = lambda k=0: yf(x) if k == 0 else Derivative(yf(x), x, k)\n    eq = _ev(q['eq'])\n    ics = {}\n    for ic in q.get('ics', []):\n        k = ic['k']; at = _ev(ic['at']); val = _ev(ic['val'])\n        if k == 0:\n            ics[yf(at)] = val\n        else:\n            ics[yf(x).diff(x, k).subs(x, at)] = val\n    r = dsolve(eq, yf(x), ics=ics or None)\n    if isinstance(r, list):\n        return out(',\\\\ '.join(L(s) for s in r))\n    return out(r, [{'d': 0, 't': 'Classified as: ' + ', '.join(classify_ode(eq, yf(x))[:2]).replace('_', ' ') + '.'}])\n\ndef handle(op, payload):\n    q = json.loads(payload)\n    try:\n        f = {'integrate': op_integrate, 'solve': op_solve, 'limit': op_limit, 'matrix': op_matrix,\n             'simple': op_simple, 'series': op_series, 'dsolve': op_dsolve}[op]\n        return json.dumps(f(q))\n    except Exception as e:\n        return json.dumps({'error': (type(e).__name__ + ': ' + str(e))[:300]})\n";
+  const PY = "# Mathpad algebra helpers. Runs inside Pyodide in a Web Worker.\n# Requests come from Mathpad's own LaTeX parser as Python expressions over\n# SymPy names, with every user symbol spelled v_<name>.\nimport json\nimport math\nfrom sympy import *\nfrom sympy.core.relational import Relational\nfrom sympy.integrals import manualintegrate as MI\n\nclass _NS(dict):\n    def __missing__(self, k):\n        if k.startswith('v_'):\n            s = Symbol(k[2:], real=REAL[0])\n            self[k] = s\n            return s\n        raise KeyError(k)\n\nREAL = [True]\n_G = {k: v for k, v in globals().items() if not k.startswith('_')}\n_G['__builtins__'] = {}\n_G['Eq'] = lambda a, b: Equality(a, b, evaluate=False)\n\ndef _ev(code, real=True):\n    REAL[0] = real\n    return eval(code, _G, _NS())\n\ndef L(e):\n    return latex(e, ln_notation=True, inv_trig_style='power')\n\ndef _u(e):\n    # show integration dummies as plain u\n    try:\n        return e.xreplace({d: Symbol(d.name.lstrip('_') or 'u') for d in e.atoms(Dummy)})\n    except Exception:\n        return e\n\ndef num_of(e):\n    try:\n        v = complex(N(e, 15))\n        if abs(v.imag) < 1e-12 * max(1, abs(v.real)):\n            return v.real\n    except Exception:\n        pass\n    return None\n\ndef out(e, steps=None, extra=None):\n    r = {'tex': L(e) if not isinstance(e, str) else e, 'steps': steps or []}\n    if not isinstance(e, str):\n        v = num_of(e)\n        if v is not None and math.isfinite(v):\n            r['num'] = v\n        elif v is not None and math.isinf(v):\n            r['inf'] = 1 if v > 0 else -1  # JSON has no Infinity\n    if extra:\n        r.update(extra)\n    return r\n\n# ---------------- integration steps ----------------\nDESC = {\n    'ConstantRule': 'The integral of a constant $c$ is $c\\\\,{x}$.',\n    'PowerRule': 'Power rule: $\\\\int {x}^n\\\\,d{x} = \\\\frac{{x}^{n+1}}{n+1}$.',\n    'NestedPowRule': 'Power rule for a nested power.',\n    'AddRule': 'Integrate term by term.',\n    'ExpRule': 'The integral of an exponential: $\\\\int a^{x}\\\\,d{x} = \\\\frac{a^{x}}{\\\\ln a}$, and $\\\\int e^{x}\\\\,d{x} = e^{x}$.',\n    'ReciprocalRule': 'The integral of $\\\\frac{1}{{x}}$ is $\\\\ln|{x}|$.',\n    'SinRule': 'The integral of $\\\\sin {x}$ is $-\\\\cos {x}$.',\n    'CosRule': 'The integral of $\\\\cos {x}$ is $\\\\sin {x}$.',\n    'SecTanRule': 'The integral of $\\\\sec {x}\\\\tan {x}$ is $\\\\sec {x}$.',\n    'CscCotRule': 'The integral of $\\\\csc {x}\\\\cot {x}$ is $-\\\\csc {x}$.',\n    'Sec2Rule': 'The integral of $\\\\sec^2 {x}$ is $\\\\tan {x}$.',\n    'Csc2Rule': 'The integral of $\\\\csc^2 {x}$ is $-\\\\cot {x}$.',\n    'SinhRule': 'The integral of $\\\\sinh {x}$ is $\\\\cosh {x}$.',\n    'CoshRule': 'The integral of $\\\\cosh {x}$ is $\\\\sinh {x}$.',\n    'ArctanRule': 'This is an arctangent form: $\\\\int \\\\frac{d{x}}{a^2+{x}^2} = \\\\frac{1}{a}\\\\arctan\\\\frac{{x}}{a}$.',\n    'ArcsinRule': 'This is an arcsine form: $\\\\int \\\\frac{d{x}}{\\\\sqrt{1-{x}^2}} = \\\\arcsin {x}$.',\n    'ArcsinhRule': 'This is an inverse hyperbolic sine form.',\n    'DontKnowRule': 'No elementary method was found for this part.',\n    'DerivativeRule': 'The integral of a derivative is the function itself.',\n    'CompleteSquareRule': 'Complete the square in the denominator.',\n    'PiecewiseRule': 'Integrate each piece separately.',\n    'HeavisideRule': 'Integrate the step function piece by piece.',\n    'ErfRule': 'This integral is an error function.',\n}\n\ndef _fields(rule):\n    import dataclasses\n    return {f.name: getattr(rule, f.name) for f in dataclasses.fields(rule)}\n\ndef isteps(rule, out_, depth=0):\n    if len(out_) > 60:\n        return\n    name = type(rule).__name__\n    x = _u(rule.variable)\n    ig = _u(rule.integrand)\n    try:\n        res = _u(rule.eval())\n    except Exception:\n        res = None\n    eq = '\\\\int %s\\\\,d%s' % (L(ig), L(x)) + (' = ' + L(res) if res is not None else '')\n    f = _fields(rule)\n    if name == 'AlternativeRule':\n        alts = f.get('alternatives') or []\n        if alts:\n            return isteps(alts[0], out_, depth)\n    if name == 'URule':\n        u = _u(f['u_var']); uf = f['u_func']\n        du = diff(uf, rule.variable)\n        out_.append({'d': depth, 't': 'Substitute $%s = %s$, so $d%s = %s\\\\,d%s$.' % (L(u), L(uf), L(u), L(du), L(x)), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        out_.append({'d': depth + 1, 't': 'Put $%s = %s$ back in.' % (L(u), L(uf))})\n        return\n    if name == 'PartsRule':\n        out_.append({'d': depth, 't': 'Integrate by parts, $\\\\int u\\\\,dv = uv - \\\\int v\\\\,du$, with $u = %s$ and $dv = %s\\\\,d%s$.' % (L(f['u']), L(f['dv']), L(x)), 'm': eq})\n        if f.get('v_step') is not None:\n            isteps(f['v_step'], out_, depth + 1)\n        if f.get('second_step') is not None:\n            isteps(f['second_step'], out_, depth + 1)\n        return\n    if name == 'CyclicPartsRule':\n        out_.append({'d': depth, 't': 'Integrating by parts twice brings back the same integral, so solve for it.', 'm': eq})\n        return\n    if name == 'ConstantTimesRule':\n        out_.append({'d': depth, 't': 'Take the constant $%s$ outside the integral.' % L(f['constant']), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'RewriteRule':\n        out_.append({'d': depth, 't': 'Rewrite the integrand as $%s$.' % L(_u(f['rewritten'])), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'TrigSubstitutionRule':\n        out_.append({'d': depth, 't': 'Use the trigonometric substitution $%s = %s$.' % (L(x), L(_u(f['func']))), 'm': eq})\n        isteps(f['substep'], out_, depth + 1)\n        return\n    if name == 'AddRule':\n        out_.append({'d': depth, 't': DESC['AddRule'], 'm': eq})\n        for s in f['substeps']:\n            isteps(s, out_, depth + 1)\n        return\n    d = DESC.get(name)\n    if d is None:\n        d = 'Use the %s rule.' % name.replace('Rule', '').lower()\n    out_.append({'d': depth, 't': d.replace('{x}', L(x)), 'm': eq})\n    for k, v in f.items():\n        if isinstance(v, MI.Rule) and k not in ('integrand', 'variable'):\n            isteps(v, out_, depth + 1)\n\ndef op_integrate(q):\n    e = _ev(q['expr']); x = _ev(q['var'])\n    steps = []\n    try:\n        isteps(MI.integral_steps(e, x), steps)\n    except Exception:\n        steps = []\n    if 'lo' in q:\n        lo = _ev(q['lo']); hi = _ev(q['hi'])\n        F = integrate(e, x)\n        r = integrate(e, (x, lo, hi))\n        if not r.has(Integral) and not F.has(Integral):\n            steps.append({'d': 0, 't': 'Evaluate the antiderivative at the limits.', 'm': '\\\\Big[%s\\\\Big]_{%s}^{%s} = %s' % (L(F), L(lo), L(hi), L(r))})\n        return out(r, steps)\n    F = integrate(e, x)\n    if F.has(Integral):\n        return out(L(F), steps, {'unevaluated': True})\n    return out(L(F) + ' + C', steps, {'num': None})\n\n# ---------------- solving ----------------\ndef _sol_tex(x, sols):\n    return ',\\\\quad '.join('%s = %s' % (L(x), L(s)) for s in sols)\n\ndef op_solve(q):\n    real = True\n    eqs = [_ev(s) for s in q['eqs']]\n    vs = [_ev(v) for v in q.get('vars', [])]\n    if any(e is S.false for e in eqs):\n        return out('\\\\text{no real solution}', [{'d': 0, 't': 'This can never be true for real numbers.'}])\n    if eqs and all(e is S.true for e in eqs):\n        return out('\\\\text{true for every real number}', [])\n    fs = [(e.lhs - e.rhs) if isinstance(e, Equality) else e for e in eqs]\n    if any(isinstance(e, Relational) and not isinstance(e, Equality) for e in eqs):\n        x = vs[0] if vs else sorted(set().union(*[e.free_symbols for e in eqs]), key=str)[0]\n        r = reduce_inequalities(eqs, [x])\n        steps = [{'d': 0, 't': 'Solve the inequality for $%s$.' % L(x)}]\n        try:\n            st = r.as_set()\n            parts = list(st.args) if isinstance(st, Union) else [st]\n            def piece(iv):\n                if isinstance(iv, FiniteSet):\n                    return ',\\\\ '.join('%s = %s' % (L(x), L(p)) for p in iv)\n                if not isinstance(iv, Interval):\n                    raise ValueError\n                lo, hi = iv.start, iv.end\n                if hi == oo and lo != -oo:\n                    return '%s %s %s' % (L(x), '>' if iv.left_open else '\\\\ge', L(lo))\n                a = '' if lo == -oo else '%s %s ' % (L(lo), '<' if iv.left_open else '\\\\le')\n                b = '' if hi == oo else ' %s %s' % ('<' if iv.right_open else '\\\\le', L(hi))\n                return (a + L(x) + b) if (a or b) else L(x) + '\\\\in\\\\mathbb{R}'\n            if st == S.EmptySet:\n                return out('\\\\text{no solution}', steps)\n            tex = '\\\\ \\\\text{or}\\\\ '.join(piece(p) for p in parts)\n            steps.append({'d': 0, 't': 'As intervals:', 'm': L(x) + '\\\\in ' + L(st)})\n            return out(tex, steps)\n        except Exception:\n            return out(r, steps)\n    if not vs:\n        fr = set().union(*[f.free_symbols for f in fs])\n        vs = sorted(fr, key=lambda s: (str(s) not in ('x', 'y', 'z', 't'), str(s)))[:len(fs)]\n    steps = []\n    if len(fs) == 1 and len(vs) == 1:\n        f = fs[0]; x = vs[0]\n        f = expand(f)\n        steps.append({'d': 0, 't': 'Move everything to one side.', 'm': L(Equality(f, 0, evaluate=False))})\n        n, d = fraction(together(f))\n        if d.has(x):\n            steps.append({'d': 0, 't': 'Multiply through by $%s$ (it cannot be zero).' % L(d), 'm': L(Equality(expand(n), 0, evaluate=False))})\n            f = expand(n)\n        try:\n            p = Poly(f, x)\n        except Exception:\n            p = None\n        if p is not None and p.degree() == 1 and not p.free_symbols_in_domain:\n            a, b = p.all_coeffs()\n            steps.append({'d': 0, 't': 'It is linear: $a%s + b = 0$ with $a = %s$, $b = %s$, so $%s = -\\\\frac{b}{a}$.' % (L(x), L(a), L(b), L(x)), 'm': '%s = %s' % (L(x), L(simplify(-b / a)))})\n        elif p is not None and p.degree() == 2:\n            a, b, c = p.all_coeffs()\n            D_ = simplify(b ** 2 - 4 * a * c)\n            steps.append({'d': 0, 't': 'It is quadratic: $a = %s$, $b = %s$, $c = %s$.' % (L(a), L(b), L(c))})\n            steps.append({'d': 0, 't': 'The discriminant is $b^2-4ac$.', 'm': '\\\\Delta = (%s)^2 - 4(%s)(%s) = %s' % (L(b), L(a), L(c), L(D_))})\n            steps.append({'d': 0, 't': 'Use the quadratic formula.', 'm': '%s = \\\\frac{-b \\\\pm \\\\sqrt{\\\\Delta}}{2a} = \\\\frac{%s \\\\pm \\\\sqrt{%s}}{%s}' % (L(x), L(-b), L(D_), L(2 * a))})\n            if D_.is_negative:\n                steps.append({'d': 0, 't': 'The discriminant is negative, so there are no real solutions.'})\n        elif p is not None and p.degree() > 2:\n            fa = factor(f)\n            if fa != f:\n                steps.append({'d': 0, 't': 'Factor.', 'm': L(Equality(fa, 0, evaluate=False))})\n                steps.append({'d': 0, 't': 'A product is zero when one of its factors is zero.'})\n        sols = solve(f, x)\n        if not sols:\n            ss = solveset(f, x, S.Reals)\n            if ss != S.EmptySet and not isinstance(ss, FiniteSet):\n                return out(L(x) + ' \\\\in ' + L(ss), steps)\n            xc = Symbol(str(x))\n            fc = f.xreplace({x: xc})\n            cs = solve(fc, xc)\n            if cs:\n                steps.append({'d': 0, 't': 'There are no real solutions. The complex solutions are below.'})\n                return out(_sol_tex(xc, cs), steps, {'complex': True})\n            return out('\\\\text{No solutions}', steps)\n        ss = None\n        try:\n            if f.has(sin, cos, tan):\n                ss = solveset(f, x, S.Reals)\n        except Exception:\n            ss = None\n        if ss is not None and not isinstance(ss, FiniteSet) and ss != S.EmptySet:\n            return out(L(x) + ' \\\\in ' + L(ss), steps)\n        sols = sorted(sols, key=lambda s: (num_of(s) if num_of(s) is not None else 0))\n        nums = [num_of(s) for s in sols]\n        r = out(_sol_tex(x, sols), steps)\n        r['sols'] = [{'v': str(x), 'num': v} for v in nums if v is not None]\n        return r\n    # systems\n    try:\n        A, bvec = linear_eq_to_matrix(fs, vs)\n        lin = True\n    except Exception:\n        lin = False\n    if lin:\n        M = A.row_join(bvec)\n        steps.append({'d': 0, 't': 'Write the system as an augmented matrix.', 'm': L(M)})\n        rref_steps(M, steps)\n    sols = solve(fs, vs, dict=True)\n    if not sols:\n        return out('\\\\text{No solutions}', steps)\n    lines = ['\\\\quad '.join('%s = %s' % (L(k), L(v)) for k, v in s.items()) for s in sols]\n    return out('\\\\\\\\ '.join(lines) if len(lines) > 1 else lines[0], steps)\n\n# ---------------- limits ----------------\ndef op_limit(q):\n    e = _ev(q['expr']); x = _ev(q['var']); a = _ev(q['to']); d = q.get('dir', '+-')\n    steps = []\n    if a.is_finite:\n        try:\n            v = simplify(e.subs(x, a))\n            if v.is_finite and v != nan and not v.has(zoo, nan):\n                steps.append({'d': 0, 't': 'The function is continuous here, so substitute $%s = %s$.' % (L(x), L(a)), 'm': L(v)})\n                return out(v, steps)\n        except Exception:\n            pass\n    n, dd = fraction(together(e))\n    cur_n, cur_d = n, dd\n    dirs = '+' if d == '+-' else d\n    for _ in range(4):\n        if not cur_d.has(x):\n            break\n        try:\n            ln = limit(cur_n, x, a, dirs); ld = limit(cur_d, x, a, dirs)\n        except Exception:\n            break\n        zero = ln == 0 and ld == 0\n        infy = ln.is_infinite and ld.is_infinite\n        if not (zero or infy):\n            break\n        form = '\\\\frac{0}{0}' if zero else '\\\\frac{\\\\infty}{\\\\infty}'\n        cur_n, cur_d = simplify(diff(cur_n, x)), simplify(diff(cur_d, x))\n        steps.append({'d': 0, 't': 'This has the form $%s$, so use L\\'H\\u00f4pital\\'s rule: differentiate the top and the bottom.' % form,\n                      'm': '\\\\lim_{%s\\\\to %s}\\\\frac{%s}{%s}' % (L(x), L(a), L(cur_n), L(cur_d))})\n    if d == '+-':\n        try:\n            r = limit(e, x, a, '+-')\n        except Exception:\n            lp = limit(e, x, a, '+'); lm = limit(e, x, a, '-')\n            steps.append({'d': 0, 't': 'The one-sided limits differ: from the left it is $%s$ and from the right it is $%s$.' % (L(lm), L(lp))})\n            return out('\\\\text{does not exist}', steps, {'left': L(lm), 'right': L(lp)})\n    else:\n        r = limit(e, x, a, d)\n    if steps:\n        steps.append({'d': 0, 't': 'Evaluate the limit.', 'm': L(r)})\n    return out(r, steps)\n\n# ---------------- matrices ----------------\ndef rref_steps(M, steps, limit_=40):\n    M = Matrix(M)\n    rows, cols = M.shape\n    r = 0\n    for c in range(cols):\n        if r >= rows:\n            break\n        piv = None\n        for i in range(r, rows):\n            if simplify(M[i, c]) != 0:\n                piv = i; break\n        if piv is None:\n            continue\n        if piv != r:\n            M.row_swap(piv, r)\n            steps.append({'d': 1, 't': 'Swap $R_{%d}$ and $R_{%d}$.' % (r + 1, piv + 1), 'm': L(M)})\n        p = M[r, c]\n        if p != 1:\n            M[r, :] = (M[r, :] / p).applyfunc(simplify)\n            steps.append({'d': 1, 't': '$R_{%d} \\\\to %s R_{%d}$' % (r + 1, L(1 / p), r + 1), 'm': L(M)})\n        for i in range(rows):\n            if i != r and simplify(M[i, c]) != 0:\n                k = M[i, c]\n                M[i, :] = (M[i, :] - k * M[r, :]).applyfunc(simplify)\n                sg, kk = ('+', -k) if (k.is_number and k < 0) else ('-', k)\n                ks = '' if kk == 1 else (L(kk) if kk.is_Atom else '(%s)' % L(kk))\n                steps.append({'d': 1, 't': '$R_{%d} \\\\to R_{%d} %s %s R_{%d}$' % (i + 1, i + 1, sg, ks, r + 1), 'm': L(M)})\n                if len(steps) > limit_:\n                    return M\n        r += 1\n    return M\n\ndef op_matrix(q):\n    A = _ev(q['m'])\n    fn = q['fn']\n    steps = []\n    if fn == 'det':\n        if A.shape == (2, 2):\n            a, b, c, d = A\n            steps.append({'d': 0, 't': 'For a $2\\\\times2$ matrix, $\\\\det = ad - bc$.', 'm': '(%s)(%s) - (%s)(%s)' % (L(a), L(d), L(b), L(c))})\n        elif A.shape[0] == A.shape[1] and A.shape[0] <= 4:\n            terms = []\n            for j in range(A.shape[1]):\n                terms.append('%s%s\\\\det%s' % ('+' if j % 2 == 0 else '-', '(%s)' % L(A[0, j]), L(A.minor_submatrix(0, j))))\n            steps.append({'d': 0, 't': 'Expand along the first row.', 'm': ' '.join(terms).lstrip('+')})\n        return out(simplify(A.det()), steps)\n    if fn == 'inv':\n        if A.det() == 0:\n            return out('\\\\text{not invertible (determinant is 0)}', [{'d': 0, 't': 'The determinant is $0$, so there is no inverse.'}])\n        if A.shape == (2, 2):\n            a, b, c, d = A\n            steps.append({'d': 0, 't': 'For a $2\\\\times2$ matrix, swap $a$ and $d$, negate $b$ and $c$, and divide by the determinant.',\n                          'm': '\\\\frac{1}{%s}%s' % (L(A.det()), L(Matrix([[d, -b], [-c, a]])))})\n        else:\n            n = A.shape[0]\n            steps.append({'d': 0, 't': 'Row reduce $[A\\\\mid I]$ until the left side is $I$.', 'm': L(A.row_join(eye(n)))})\n            rref_steps(A.row_join(eye(n)), steps)\n        return out(simplify(A.inv()), steps)\n    if fn == 'rref':\n        steps.append({'d': 0, 't': 'Start with the matrix.', 'm': L(A)})\n        R = rref_steps(A, steps)\n        return out(A.rref()[0], steps, {'rank': int(A.rank())})\n    if fn == 'eig':\n        lam = Symbol('lambda')\n        n = A.shape[0]\n        cp = factor((A - lam * eye(n)).det())\n        steps.append({'d': 0, 't': 'Solve the characteristic equation $\\\\det(A - \\\\lambda I) = 0$.', 'm': '%s = 0' % L(cp)})\n        parts = []\n        for k, (val, mult, vecs) in enumerate(A.eigenvects()):\n            vt = ',\\\\ '.join(L(simplify(v)) for v in vecs)\n            parts.append('\\\\lambda_{%d} = %s%s,\\\\quad \\\\mathbf{v} = %s' % (k + 1, L(val), '\\\\ (\\\\times %d)' % mult if mult > 1 else '', vt))\n            steps.append({'d': 1, 't': 'For $\\\\lambda = %s$, solve $(A - \\\\lambda I)\\\\mathbf{v} = 0$.' % L(val), 'm': vt})\n        return out('\\\\begin{gathered}' + '\\\\\\\\ '.join(parts) + '\\\\end{gathered}', steps)\n    if fn == 'transpose':\n        return out(A.T)\n    if fn == 'rank':\n        return out(Integer(A.rank()))\n    if fn == 'trace':\n        return out(A.trace())\n    if fn == 'charpoly':\n        lam = Symbol('lambda')\n        return out(factor((A - lam * eye(A.shape[0])).det()))\n    if fn == 'nullspace':\n        ns = A.nullspace()\n        return out(',\\\\ '.join(L(v) for v in ns) if ns else '\\\\{\\\\mathbf{0}\\\\}')\n    raise ValueError(fn)\n\n# ---------------- everything else ----------------\ndef op_simple(q):\n    e = _ev(q['expr'], q.get('real', True))\n    fn = q['fn']\n    if fn == 'expand':\n        r = expand(e)\n    elif fn == 'factor':\n        r = factor(e)\n    elif fn == 'simplify':\n        r = simplify(e)\n    elif fn == 'apart':\n        r = apart(e)\n    elif fn == 'together':\n        r = together(e)\n    elif fn == 'cancel':\n        r = cancel(e)\n    elif fn == 'trigsimp':\n        r = trigsimp(e)\n    elif fn == 'expandtrig':\n        r = expand_trig(e)\n    elif fn == 'exact':\n        r = e.doit() if hasattr(e, 'doit') else e\n        r = nsimplify(r, rational=False) if isinstance(r, Float) else r\n        if r.has(Integral, Sum, Limit, Product):\n            raise ValueError('no closed form')\n        r = simplify(r) if len(str(r)) < 400 else r\n    else:\n        raise ValueError(fn)\n    st = []\n    if fn in ('expand', 'factor', 'simplify', 'apart') and r != e:\n        st.append({'d': 0, 't': {'expand': 'Multiply out every bracket and collect like terms.', 'factor': 'Factor over the rationals.', 'simplify': 'Simplify.', 'apart': 'Split into partial fractions.'}[fn], 'm': '%s = %s' % (L(e), L(r))})\n    return out(r, st)\n\ndef op_series(q):\n    e = _ev(q['expr']); x = _ev(q['var']); a = _ev(q.get('at', '0')); n = int(q.get('n', 6))\n    r = series(e, x, a, n).removeO()\n    return out(r, [{'d': 0, 't': 'Taylor series: $\\\\sum \\\\frac{f^{(k)}(a)}{k!}(%s-a)^k$ up to order $%d$.' % (L(x), n - 1)}])\n\ndef op_dsolve(q):\n    x = Symbol(q['x'], real=True)\n    yf = Function(q['f'])\n    _G['_Y'] = lambda k=0: yf(x) if k == 0 else Derivative(yf(x), x, k)\n    eq = _ev(q['eq'])\n    ics = {}\n    for ic in q.get('ics', []):\n        k = ic['k']; at = _ev(ic['at']); val = _ev(ic['val'])\n        if k == 0:\n            ics[yf(at)] = val\n        else:\n            ics[yf(x).diff(x, k).subs(x, at)] = val\n    r = dsolve(eq, yf(x), ics=ics or None)\n    if isinstance(r, list):\n        return out(',\\\\ '.join(L(s) for s in r))\n    return out(r, [{'d': 0, 't': 'Classified as: ' + ', '.join(classify_ode(eq, yf(x))[:2]).replace('_', ' ') + '.'}])\n\ndef handle(op, payload):\n    q = json.loads(payload)\n    try:\n        f = {'integrate': op_integrate, 'solve': op_solve, 'limit': op_limit, 'matrix': op_matrix,\n             'simple': op_simple, 'series': op_series, 'dsolve': op_dsolve}[op]\n        return json.dumps(f(q))\n    except Exception as e:\n        return json.dumps({'error': (type(e).__name__ + ': ' + str(e))[:300]})\n";
   const WSRC = `let py=null,handle=null;
 self.onmessage=async e=>{const {id,op,a}=e.data;
  try{
@@ -1754,7 +1761,8 @@ self.onmessage=async e=>{const {id,op,a}=e.data;
     catch (e) { cache.set(job.key, {error: e.message === 'timeout' ? 'That took too long to work out exactly.' : 'The algebra engine stopped.'}); }
     busy = false; emit(); pump();
   }
-  const tidyErr = e => e.replace(/^(\w+Error|NotImplementedError|PolynomialError|ValueError): /, '').replace(/v_/g, '').slice(0, 220) || 'That could not be worked out exactly.';
+  // SymPy's own messages are kept only when they are plain words; ones that quote raw SymPy expressions are replaced
+  const tidyErr = e => { const m = e.replace(/^\w+: /, '').replace(/v_/g, '').trim(); return /^[A-Za-z][A-Za-z ,.'-]{2,160}$/.test(m) ? m[0].toUpperCase() + m.slice(1) : 'That could not be worked out exactly.'; };
   // get a cached result, or queue it. Returns undefined while waiting.
   function get(op, a, {start = true} = {}) {
     const key = op + JSON.stringify(a);
@@ -2431,18 +2439,18 @@ function evaluate() {
       if (n === 'rho' && (fv.has('theta') || fv.has('phi'))) return;
       if (n === 'w' && fv.has('z')) return;
       if (isPDE(L, fv)) return;
-      if (CONSTS[n] !== undefined) { results[id] = {err: `${n === 'pi' ? 'π' : n} is a built-in constant`}; return; }
-      if (owner[n]) { results[id] = results[owner[n]] = {err: `${n.replace('_', '')} is defined more than once`}; return; }
+      if (CONSTS[n] !== undefined) { results[id] = {err: `${mv(n)} is a built-in constant`}; return; }
+      if (owner[n]) { results[id] = results[owner[n]] = {err: `${mv(n)} is defined more than once`}; return; }
       owner[n] = id; vars[n] = R; p.def = n;
     } else if (L.t === 'call' && L.user && L.args.every(x => x.t === 'var')) {
       const n = L.f;
-      if (ctx.fns[n]) { results[id] = {err: `${n} is defined more than once`}; return; }
+      if (ctx.fns[n]) { results[id] = {err: `${mv(n)} is defined more than once`}; return; }
       const params = L.args.map(x => x.n);
       const f = {params, body: R, fn: null, depth: 0, tuple: R.t === 'tuple'};
       f.call = args => {
-        if (f.tuple) throw new MErr(`${n} gives a vector, so it cannot go inside a calculation`);
+        if (f.tuple) throw new MErr(`${mv(n)} gives a vector, so it cannot go inside a calculation`);
         if (!f.fn) f.fn = compile(f.body, ctx);
-        if (++f.depth > 400) { f.depth = 0; throw new MErr(`${n} calls itself too many times`); }
+        if (++f.depth > 400) { f.depth = 0; throw new MErr(`${mv(n)} calls itself too many times`); }
         const s = scopeWith(G, ...params); params.forEach((pp, j) => s[pp] = args[j]);
         try { return f.fn(s); } finally { f.depth--; }
       };
@@ -2450,8 +2458,8 @@ function evaluate() {
     }
   });
   for (const [name, d] of codeFns) if (!ctx.fns[name]) ctx.fns[name] = {params: d.params, code: true, call: args => {
-    const it = interps.get(d.row); if (!it?.run) throw new MErr(`${name} is in a code block that has an error`);
-    const f = it.run.globals[name]; if (!(f instanceof PyFn)) throw new MErr(`${name} is not defined yet`);
+    const it = interps.get(d.row); if (!it?.run) throw new MErr(`${mv(name)} is in a code block that has an error`);
+    const f = it.run.globals[name]; if (!(f instanceof PyFn)) throw new MErr(`${mv(name)} is not defined yet`);
     it.run.limit = 2e5; it.run.budget = 0;
     try { const v = it.run.call(f, args); return typeof v === 'boolean' ? +v : v; } catch (e) { throw new MErr(e.message); }
   }};
@@ -2462,7 +2470,7 @@ function evaluate() {
   for (const [n, node] of Object.entries(vars)) {
     Object.defineProperty(G, n, {enumerable: true, configurable: true, get() {
       if (n in cache) { if (cache[n] instanceof Error) throw cache[n]; return cache[n]; }
-      if (visiting.has(n)) throw new MErr(`${n} depends on itself`);
+      if (visiting.has(n)) throw new MErr(`${mv(n)} depends on itself`);
       visiting.add(n);
       try { const v = compile(node, ctx)(Object.create(G)); cache[n] = v; return v; }
       catch (e) { cache[n] = e; throw e; }
@@ -2473,7 +2481,7 @@ function evaluate() {
     if (r.type !== 'table') return;
     (r.cols || []).forEach(c => {
       const n = colName(c.name); if (!n) return;
-      if (owner[n]) { results[r.id] = {err: `${n.replace('_', '')} is defined more than once`}; return; }
+      if (owner[n]) { results[r.id] = {err: `${mv(n)} is defined more than once`}; return; }
       owner[n] = r.id; setv(G, n, (c.v || []).map(v => v === null || v === '' || v === undefined ? NaN : +v));
     });
   });
@@ -2490,10 +2498,10 @@ function evaluate() {
     fitCache[i] = {err: 'The fit depends on itself'};
     const a = P[i].ast, params = P[i].reg.params;
     try {
-      if (!params.length) throw new MErr('Add an unknown to fit, like y_1 \\sim m x_1 + b');
-      const Y = compile(a.a, ctx)(Object.create(G)); if (!isL(Y)) throw new MErr('The left side of ~ should be a list, like a table column');
+      if (!params.length) throw new MErr('Add an unknown to fit, like $y_1 \\sim m x_1 + b$');
+      const Y = compile(a.a, ctx)(Object.create(G)); if (!isL(Y)) throw new MErr('The left side of $\\sim$ should be a list, like a table column');
       const lv = [...freeVars(a.b)].filter(v => !params.includes(v) && (() => { try { return isL(G[v]); } catch { return false; } })());
-      if (!lv.length) throw new MErr('The right side needs a list, like x_1');
+      if (!lv.length) throw new MErr('The right side needs a list, like $x_1$');
       const LV = Object.fromEntries(lv.map(v => [v, G[v]]));
       const idx = Y.map((y, k) => k).filter(k => isFinite(Y[k]) && lv.every(v => isFinite(LV[v][k])));
       if (idx.length < params.length) throw new MErr('Not enough data points to fit');
@@ -2525,7 +2533,7 @@ function evaluate() {
   const fx = (node, v = 'x') => { const f = compile(node, ctx), s = scopeWith(G, v); return x => { s[v] = x; const o = f(s); return typeof o === 'number' ? o : NaN; }; };
   const fxy = (node, a = 'x', b = 'y') => { const f = compile(node, ctx), s = scopeWith(G, a, b); return (x, y) => { s[a] = x; s[b] = y; const o = f(s); return typeof o === 'number' ? o : NaN; }; };
   const fxyz = (node, a = 'x', b = 'y', c = 'z') => { const f = compile(node, ctx), s = scopeWith(G, a, b, c); return (x, y, z) => { s[a] = x; s[b] = y; s[c] = z; const o = f(s); return typeof o === 'number' ? o : NaN; }; };
-  const undefErr = names => { const e = new MErr(`${names.map(n => '“' + n.replace('_', '') + '”').join(', ')} ${names.length > 1 ? 'are' : 'is'} not defined`); e.undefs = names; return e; };
+  const undefErr = names => { const e = new MErr(`${names.map(mv).join(', ')} ${names.length > 1 ? 'are' : 'is'} not defined`); e.undefs = names; return e; };
   const valueOf = node => compile(node, ctx)(Object.create(G));
   const num = node => qv(valueOf(node));
   // CAS helpers
@@ -2555,7 +2563,7 @@ function evaluate() {
     if (!r.src.trim()) { results[id] = {}; return; }
     if (isNote(r.src)) { results[id] = {note: true}; return; }
     if (p.ic) { results[id] = {info: `initial condition for $${p.ic.f}${"'".repeat(p.ic.k)}$`, infoTex: true}; return; }
-    if (p.pdeic) { results[id] = {info: p.pdeic.vel ? 'initial velocity' : 'initial state'}; return; }
+    if (p.pdeic) { results[id] = {info: `initial ${p.pdeic.vel ? 'velocity' : 'state'} for ${mv(p.pdeic.f)}`}; return; }
     const vop = vecOpOf(r.src);
     if (vop) { const vres = results[id] = {}; try { vecOpRow(vop.op, vop.arg, vres); } catch (e) { results[id] = {err: e.message || String(e), undefs: e.undefs}; } return; }
     if (p.err) { results[id] = {err: p.err.message, quiet: p.err.quiet || p.err.incomplete}; return; }
@@ -2574,7 +2582,7 @@ function evaluate() {
       if (p.fndef) {
         const f = ctx.fns[p.fndef];
         const und = [...freeVars(f.body)].filter(v => !defined.has(v) && !f.params.includes(v)); if (und.length) throw undefErr(und);
-        for (const fnm of usesFns(f.body)) if (!ctx.fns[fnm]) throw new MErr(`${fnm} is not defined`);
+        for (const fnm of usesFns(f.body)) if (!ctx.fns[fnm]) throw new MErr(`${mv(fnm)} is not defined`);
         const ps = f.params.join(',');
         if (f.tuple) {
           const comps = f.body.items;
@@ -2654,7 +2662,7 @@ function evaluate() {
         if (L.t === 'var' && L.n === 'w' && op === '=') { const und = freeOf(R).filter(v => v !== 'z' && v !== 'i'); if (und.length) throw undefErr(und); cplots.push({id, F: compileC(simp(expand(R, ctx)), ctx, G, 'z')}); res.where = 'ℂ'; return; }
         const F = B('-', L, R);
         const fvAll = freeOf(F);
-        if (fvAll.includes('z')) throw new MErr('Implicit 3D surfaces are not supported. Write z = f(x, y), or a parametric surface (x(u,v), y(u,v), z(u,v)).');
+        if (fvAll.includes('z')) throw new MErr('Implicit 3D surfaces are not supported. Write $z = f(x,y)$, or a parametric surface $(x(u,v), y(u,v), z(u,v))$.');
         const und = fvAll.filter(v => v !== 'x' && v !== 'y');
         if (und.length === 1 && op === '=' && !fvAll.includes('x') && !fvAll.includes('y')) return casRow({t: 'call', f: 'solve', args: [a, V(und[0])]}, res, r);
         if (und.length) throw undefErr(und);
@@ -2673,7 +2681,7 @@ function evaluate() {
           if (isL(x) || isL(y) || isL(z)) { plots3.push({id, kind: 'pts3', xs: [].concat(x), ys: [].concat(y), zs: [].concat(z)}); res.info = `$${[].concat(x).length}$ points in 3D`; res.infoTex = true; res.where = '3D'; return; }
           plots3.push({id, kind: 'pt3', x: qv(x), y: qv(y), z: qv(z)}); res.vtex = `\\left(${[x, y, z].map(v => numTex(qv(v))).join(',')}\\right)`; res.where = '3D'; return;
         }
-        if (a.items.length !== 2) throw new MErr('Points need two or three coordinates, like (1, 2)');
+        if (a.items.length !== 2) throw new MErr('Points need two or three coordinates, like $(1,2)$');
         if (fv.has('t')) {
           const und = [...fv].filter(v => v !== 't'); if (und.length) throw undefErr(und);
           res.dom = {v: 't', min: r.tmin ?? 0, max: r.tmax ?? +(2 * Math.PI).toFixed(4)};
@@ -2743,10 +2751,10 @@ function evaluate() {
     let body, vs;
     if (m && ctx.fns[m[1]]) {
       const f = ctx.fns[m[1]];
-      if (!f.body) throw new MErr(`${m[1]} comes from a code block, so it has no formula to differentiate`);
+      if (!f.body) throw new MErr(`${mv(m[1])} comes from a code block, so it has no formula to differentiate`);
       body = f.body; vs = f.params;
     } else {
-      if (!clean) throw new MErr(`Write ${op}( ) with a function inside`);
+      if (!clean) throw new MErr(`Write $\\operatorname{${op}}(\\ )$ with a function inside`);
       body = parse(clean, fnNames);
       vs = body.t === 'tuple' ? ['x', 'y', 'z'].slice(0, body.items.length) : freeVars(body).has('z') ? ['x', 'y', 'z'] : ['x', 'y'];
     }
@@ -2778,15 +2786,15 @@ function evaluate() {
     const need = node => { const und = freeOf(node).filter(v => !/^[a-z]$/i.test(v) || defined.has(v)); return und; };
     res.casRow = true;
     if (['expand', 'factor', 'simplify', 'apart', 'together', 'cancel', 'trigsimp'].includes(f)) {
-      if (args.length !== 1) throw new MErr(`${f} takes one expression`);
+      if (args.length !== 1) throw new MErr(`${mf(f)} takes one expression`);
       const e = py(args[0]);
-      if (!e) throw new MErr(`${f} cannot handle this expression`);
+      if (!e) throw new MErr(`${mf(f)} cannot handle this expression`);
       res.cas = {op: 'simple', a: {fn: f, expr: e}, start: true, steps: true};
       const pv = [...freeVars(args[0])].filter(v => !defined.has(v));
       if (pv.length === 1) { const c = polyOf(subsDeep(args[0]), pv[0]); if (c && (f === 'expand' || f === 'simplify')) res.fallback = {tex: polyTex(c, pv[0]), steps: [{d: 0, t: 'Multiply out and collect like terms.'}]}; }
       return;
     }
-    if (f === 'exact') { const e = py(args[0]); if (!e) throw new MErr('exact cannot handle this expression'); res.cas = {op: 'simple', a: {fn: 'exact', expr: e}, start: true, label: 'exact', force: true}; try { const v = valueOf(args[0]); if (typeof v === 'number') res.value = v; } catch {} return; }
+    if (f === 'exact') { const e = py(args[0]); if (!e) throw new MErr('$\\operatorname{exact}$ cannot handle this expression'); res.cas = {op: 'simple', a: {fn: 'exact', expr: e}, start: true, label: 'exact', force: true}; try { const v = valueOf(args[0]); if (typeof v === 'number') res.value = v; } catch {} return; }
     if (f === 'integrate') {
       const n = args[0]; const e = py(n.e); if (!e) throw new MErr('This integral cannot be sent to the algebra engine');
       res.cas = {op: 'integrate', a: {expr: e, var: 'v_' + n.v}, start: true, steps: true};
@@ -2796,7 +2804,7 @@ function evaluate() {
     if (f === 'solve' || f === 'nsolve') {
       const eqs = args.filter(x => !(x.t === 'var' && !defined.has(x.n)) || x.t === 'rel');
       let vs = args.filter(x => x.t === 'var' && !defined.has(x.n)).map(x => x.n);
-      if (!eqs.length) throw new MErr('Give an equation to solve, like solve(x^2 = 2)');
+      if (!eqs.length) throw new MErr('Give an equation to solve, like $\\operatorname{solve}(x^2 = 2)$');
       const unk = [...new Set(eqs.flatMap(e => freeOf(e)))];
       if (!vs.length) vs = unk.length <= eqs.length ? unk : unk.filter(v => ['x', 'y', 'z', 't'].includes(v)).slice(0, eqs.length);
       if (!vs.length) throw new MErr('There is nothing to solve for: every name already has a value');
@@ -2828,8 +2836,8 @@ function evaluate() {
       return;
     }
     if (f === 'dsolve') {
-      const eq = args[0]; if (!eq || eq.t !== 'rel') throw new MErr('Write dsolve(y\'\' + y = 0)');
-      let dv = null; walkAst(eq, n => { if (n.t === 'prime') dv ||= n.n; }); if (!dv) throw new MErr('Use y\' or y\'\' for the derivatives');
+      const eq = args[0]; if (!eq || eq.t !== 'rel') throw new MErr('Write $\\operatorname{dsolve}(y\'\' + y = 0)$');
+      let dv = null; walkAst(eq, n => { if (n.t === 'prime') dv ||= n.n; }); if (!dv) throw new MErr('Use $y\'$ or $y\'\'$ for the derivatives');
       const xv = [...freeVars(eq)].includes('t') && ![...freeVars(eq)].includes('x') ? 't' : 'x';
       const pe = py(eq, {dsolve: {f: dv, x: xv}}); if (!pe) throw new MErr('This equation cannot be sent to the algebra engine');
       const ics = icsFor(dv).map(ic => ({k: ic.k, at: pyNum(icNum(ic.at)), val: pyNum(icNum(ic.val))})).filter(ic => !ic.at.includes('nan') && !ic.val.includes('nan'));
@@ -2843,7 +2851,7 @@ function evaluate() {
       const m = py(args[0]); if (m) res.cas = {op: 'matrix', a: {m, fn: f}, start: true, steps: true}; else res.direct = res.fallback;
       return;
     }
-    throw new MErr(`${f} is not available`);
+    throw new MErr(`${mf(f)} is not available`);
   }
   // replace sheet variables by their numeric values, for the JS fallbacks
   function subsDeep(node) {
@@ -3007,8 +3015,8 @@ function casHTML(r, res) {
     if (!isVal || r.wantCas) h += `<span class="busy"><i></i>${esc(casState())}</span>`;
   } else if (out === null || !c || c.onDemand) {
     if (fb) { h += `<span class="val">${KS(eqPre(fb.tex) + fb.tex)}</span>`; steps = fb.steps; }
-    if (out === null && c && (c.start || r.wantCas) && !fb) h += `<div class="err">${esc(CAS.why || 'The algebra engine is unavailable.')}</div>`;
-    else if (out === null && c && (c.start || r.wantCas) && /\\approx/.test(fb.tex)) h += `<div class="mute small">Approximate, because ${esc((CAS.why || 'the algebra engine is unavailable').replace(/^The/, 'the').replace(/\.$/, ''))}</div>`;
+    if (out === null && c && (c.start || r.wantCas) && !fb) h += `<div class="err">${inlineMath(CAS.why || 'The algebra engine is unavailable.')}</div>`;
+    else if (out === null && c && (c.start || r.wantCas) && /\\approx/.test(fb.tex)) h += `<div class="mute small">Approximate, because ${inlineMath((CAS.why || 'the algebra engine is unavailable').replace(/^The/, 'the').replace(/\.$/, ''))}</div>`;
   }
   return {h, steps, override};
 }
@@ -3057,7 +3065,7 @@ function renderOutputs() {
       }
       if (res.ode) h += `<div class="minfo">${res.ode.n ? `${KS(String(res.ode.n))} ${res.ode.field ? 'flow line' : 'solution curve'}${res.ode.n > 1 ? 's' : ''}. ` : ''}Tap the graph to start ${res.ode.field ? 'a flow line' : 'a curve'} there.${(r.ics || []).length ? ' <button class="mini" data-a="clearics">Clear taps</button>' : ''}${res.cas ? ' <button class="mini" data-a="exactode">Solve exactly</button>' : ''}</div>`;
       if (res.pde) { const live = pdeSims.get(r.id); if (live) { res.pde.t = live.sim.t; res.pde.playing = live.playing; res.pde.blew = live.sim.blew; } } if (res.pde) h += `<div class="slider pde"><button class="play" data-a="pdeplay" aria-label="${res.pde.playing ? 'Pause' : 'Play'}">${res.pde.playing ? '❚❚' : '▶'}</button><button class="mini" data-a="pdereset" aria-label="Reset">↺</button><span class="mute small pdet"></span></div>`;
-      if (res.info) h += `<div class="mute small">${res.infoTex ? inlineMath(res.info) : esc(res.info)}</div>`;
+      if (res.info) h += `<div class="mute small">${inlineMath(res.info)}</div>`;
       if (res.where) h += `<button class="mini" data-a="goview" data-v="${res.where === '3D' ? '3d' : 'c'}">${res.where === '3D' ? 'Shown in the 3D view' : 'Shown in the ' + KS('\\mathbb{C}') + ' view'}</button>`;
     }
     if (res.dom) h += `<div class="dom">${(() => { try { return KS(varTex(String(res.dom.v))); } catch { return esc(res.dom.v); } })()} from <input data-dom="tmin" value="${res.dom.min}" inputmode="decimal" aria-label="Start"> to <input data-dom="tmax" value="${res.dom.max}" inputmode="decimal" aria-label="End"></div>`;
@@ -3180,6 +3188,28 @@ function setSlider(r, v) {
 }
 rowsEl.addEventListener('keydown', e => {
   const t = e.target;
+  // table cells, as in Desmos: Tab / Shift+Tab move along the row and wrap to the next / previous row;
+  // Backspace in an empty cell steps back a cell, and in the first cell of an empty row deletes that row.
+  // The cell moved to has its contents selected, ready to replace.
+  if (t.dataset?.r !== undefined && (e.key === 'Tab' || (e.key === 'Backspace' && t.value === '' && !e.metaKey && !e.altKey))) {
+    const row = t.closest('.row'), r = rowOf(row.dataset.id), i = +t.dataset.r, j = +t.dataset.c, nc = r.cols.length;
+    const cell = (a, b) => row.querySelector(`input[data-r="${a}"][data-c="${b}"]`);
+    const go = (a, b) => { if (a < 0) return false; let nt = cell(a, b); if (!nt && a < TABLE_SHOW) { renderTable(r); nt = cell(a, b); } if (!nt) return false; nt.focus(); nt.select(); return true; };
+    if (e.key === 'Tab') {
+      const [a, b] = e.shiftKey ? (j > 0 ? [i, j - 1] : [i - 1, nc - 1]) : (j < nc - 1 ? [i, j + 1] : [i + 1, 0]);
+      if (go(a, b)) e.preventDefault();
+      return;
+    }
+    if (i === 0 && j === 0) return;
+    e.preventDefault();
+    const rowEmpty = [...row.querySelectorAll(`input[data-r="${i}"]`)].every(x => !x.value.trim());
+    if (j === 0 && rowEmpty) {
+      const n = Math.max(0, ...r.cols.map(c => (c.v || []).length));
+      if (i < n) { r.cols.forEach(c => { if (c.v && c.v.length > i) c.v.splice(i, 1); }); renderTable(r); evalSoon(250); changed(); }
+    }
+    if (j > 0) go(i, j - 1); else go(i - 1, nc - 1);
+    return;
+  }
   if (t.dataset?.r !== undefined && e.key === 'Enter') { e.preventDefault(); const row = t.closest('.row'), r = rowOf(row.dataset.id), i = +t.dataset.r + 1, j = t.dataset.c; let nt = row.querySelector(`input[data-r="${i}"][data-c="${j}"]`); if (!nt && i < TABLE_SHOW) { renderTable(r); nt = row.querySelector(`input[data-r="${i}"][data-c="${j}"]`); } nt?.focus(); return; }
   if (!t.classList.contains('src')) return;
   const id = t.closest('.row').dataset.id, i = sheet.rows.findIndex(r => r.id === id), r = sheet.rows[i];
@@ -3284,18 +3314,43 @@ $('#addCode').onclick = () => addCode(active);
 $('#addTable').onclick = () => addTable(active);
 
 // =================== keypad ===================
-const KEYS = [
-  ['x', 'x'], ['y', 'y'], ['a^2', '^2'], ['a^b', '^{#}'], ['\\sqrt{\\square}', '\\sqrt{#}'], ['\\frac{\\square}{\\square}', '\\frac{#}{}'], ['(', '('], [')', ')'],
-  ['\\pi', '\\pi '], ['e', 'e'], ['\\theta', '\\theta '], ['|a|', '\\left|#\\right|'], ['\\sin', '\\sin('], ['\\cos', '\\cos('], ['\\tan', '\\tan('], ['\\ln', '\\ln('],
-  ['\\int_a^b', '\\int_{#}^{}\\,dx'], ['\\tfrac{d}{dx}', '\\frac{d}{dx}'], ['\\Sigma', '\\sum_{n=1}^{#}'], ['\\lim', '\\lim_{x\\to #}'], ['\\le', '\\le '], ['\\ge', '\\ge '], ['=', '='], [',', ','],
-  ['[\\,]', '[#]'], ['\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}', '\\begin{pmatrix}#&\\\\&\\end{pmatrix}'], ['y\'', "'"], ['\\sim', '\\sim '], ['\\text{solve}', 'solve(#)'], ['\\text{factor}', 'factor(#)'], ['\\mathrm{m}', '\\mathrm{#}'], ['\\to', '\\to '],
-  ['\\log', '\\log('], ['e^x', 'e^{#}'], ['n!', '!'], ['\\binom{n}{k}', '\\binom{#}{}'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
-];
-function renderKeypad() { $('#keypad').innerHTML = KEYS.map(([l, v], i) => `<button data-k="${i}" aria-label="${esc(v)}">${KS(l)}</button>`).join(''); }
+// three pages: 123 (numbers and basics), f(x) (functions and calculus), abc (letters)
+const KEYPAGES = {
+  main: [
+    ['x', 'x'], ['y', 'y'], ['a^2', '^2'], ['a^b', '^{#}'], ['7', '7'], ['8', '8'], ['9', '9'], ['\\div', '\\div '],
+    ['(', '('], [')', ')'], ['<', '<'], ['>', '>'], ['4', '4'], ['5', '5'], ['6', '6'], ['\\times', '\\cdot '],
+    ['|a|', '\\left|#\\right|'], [',', ','], ['\\le', '\\le '], ['\\ge', '\\ge '], ['1', '1'], ['2', '2'], ['3', '3'], ['-', '-'],
+    ['\\sqrt{\\square}', '\\sqrt{#}'], ['\\pi', '\\pi '], ['\\%', '\\%'], ['\\{\\,\\}', '\\left\\{#\\right\\}'], ['0', '0'], ['.', '.'], ['=', '='], ['+', '+'],
+    ['\\text{abc}', '@abc'], ['f(x)', '@fx'], ['\\frac{\\square}{\\square}', '\\frac{#}{}'], ['[\\,]', '[#]'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+  ],
+  fx: [
+    ['\\sin', '\\sin('], ['\\cos', '\\cos('], ['\\tan', '\\tan('], ['\\ln', '\\ln('], ['\\log', '\\log('], ['e^x', 'e^{#}'], ['e', 'e'], ['\\theta', '\\theta '],
+    ['\\sin^{-1}', '\\arcsin('], ['\\cos^{-1}', '\\arccos('], ['\\tan^{-1}', '\\arctan('], ['\\sqrt[n]{\\square}', '\\sqrt[#]{}'], ['n!', '!'], ['\\binom{n}{k}', '\\binom{#}{}'], ['\\infty', '\\infty '], ['y\'', "'"],
+    ['\\int_a^b', '\\int_{#}^{}\\,dx'], ['\\int', '\\int #\\,dx'], ['\\tfrac{d}{dx}', '\\frac{d}{dx}'], ['\\tfrac{\\partial}{\\partial x}', '\\frac{\\partial}{\\partial x}'], ['\\Sigma', '\\sum_{n=1}^{#}'], ['\\Pi', '\\prod_{n=1}^{#}'], ['\\lim', '\\lim_{x\\to #}'], ['\\to', '\\to '],
+    ['\\text{solve}', 'solve(#)'], ['\\text{factor}', 'factor(#)'], ['\\text{expand}', 'expand(#)'], ['\\text{simplify}', 'simplify(#)'], ['\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}', '\\begin{pmatrix}#&\\\\&\\end{pmatrix}'], ['\\det', 'det(#)'], ['\\sim', '\\sim '], ['\\mathrm{m}', '\\mathrm{#}'],
+    ['123', '@main'], ['\\text{abc}', '@abc'], ['\\text{mean}', 'mean(#)'], ['\\text{stdev}', 'stdev(#)'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+  ],
+  abc: [
+    ...'abcdefghijklmnopqrstuvwxyz'.split('').map(c => [c, c]),
+    ['\\alpha', '\\alpha '], ['\\beta', '\\beta '], ['\\theta', '\\theta '], ['\\lambda', '\\lambda '], ['\\mu', '\\mu '], ['\\sigma', '\\sigma '],
+    ['123', '@main'], ['\\Uparrow', '@shift'], ['a_n', '_{#}'], ['f(x)', '@fx'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+  ]
+};
+let keyPage = 'main', keyShift = false;
+let KEYS = KEYPAGES.main;
+const CAP_GREEK = new Set(['\\theta ', '\\lambda ', '\\sigma ']); // alpha, beta and mu have no capital in LaTeX
+const keyShown = ([l, v]) => keyShift && /^[a-z]$/.test(v) ? [l.toUpperCase(), v.toUpperCase()] : keyShift && CAP_GREEK.has(v) ? ['\\' + l[1].toUpperCase() + l.slice(2), '\\' + v[1].toUpperCase() + v.slice(2)] : [l, v];
+function renderKeypad() {
+  KEYS = KEYPAGES[keyPage];
+  const names = {'@abc': 'Letters', '@fx': 'Functions', '@main': 'Numbers', '@shift': 'Capital letters'};
+  $('#keypad').innerHTML = KEYS.map((k, i) => { const [l, v] = keyShown(k); return `<button data-k="${i}" aria-label="${esc(names[v] || v)}"${v === '@shift' && keyShift ? ' class="on"' : v[0] === '@' ? ' class="kpage"' : ''}>${KS(l)}</button>`; }).join('');
+}
 $('#keypad').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
 $('#keypad').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
-  const v = KEYS[+b.dataset.k][1];
+  const v = keyShown(KEYS[+b.dataset.k])[1];
+  if (v === '@shift') { keyShift = !keyShift; renderKeypad(); return; }
+  if (v[0] === '@' && v.length > 1) { keyPage = v.slice(1); keyShift = false; renderKeypad(); return; }
   let r = rowOf(active); if (!r || r.type === 'table') r = addRow(active);
   const t = rowEl(r.id).querySelector('.src');
   if (v === '⏎') { addRow(r.id); return; }
@@ -3624,59 +3679,6 @@ function openExport() {
   $('#mbody').onclick = e => { const b = e.target.closest('[data-x]'); if (b && !b.disabled) runExport(b.dataset.x); };
 }
 $('#exportBtn').onclick = openExport;
-
-// ---- Ask (natural language to math) ----
-const ASK_PROMPT = q => `You turn a request into lines for Mathpad, a LaTeX graphing calculator. Each line is one LaTeX expression that Mathpad evaluates or plots.
-Mathpad syntax:
-- Functions: f(x)=x^{2}. Graphs: y=..., x^{2}+y^{2}=4, inequalities, points (1,2), parametric (\\cos(t),\\sin(t)), polar r=\\cos(3\\theta).
-- Sliders: a single-letter assignment like a=1 (give min and max for its range).
-- Calculus: \\frac{d}{dx}(...), \\int_{0}^{1} ... \\,dx, \\int ... \\,dx, \\lim_{x\\to0} ..., \\sum_{n=1}^{10} ...
-- Algebra: solve(x^{2}=4), solve(x+y=3,\\ x-y=1), factor(...), expand(...), simplify(...), taylor(\\sin(x),x,0,6).
-- Matrices: A=\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}, det(A), eig(A), A^{-1}.
-- Lists and stats: L=[1,2,3], mean(L), stdev(L). Regression: y_{1}\\sim a x_{1}+b (needs a table).
-- 3D: z=f(x,y), parametric surfaces (f(u,v),g(u,v),h(u,v)). Complex domain coloring: w=f(z).
-- ODE slope field: y'=x-y with y(0)=1. PDE: u_{t}=0.5u_{xx} with u(x,0)=e^{-x^{2}}.
-- Units: 9.81\\,\\mathrm{m/s^{2}}, conversion 5\\,\\mathrm{km}\\to\\mathrm{mi}.
-- A note line starts with " and is plain text.
-Use single-letter variable names (or subscripts like v_{0}). Do not use x, y, z, t, r, u, v, w, \\theta as slider names. Keep it to at most 12 lines. Prefer sliders for any constants the person may want to vary.
-Return JSON: {"rows":[{"latex":"...","min":number?,"max":number?}],"note":"one short sentence about what you made"}.
-Request: ${JSON.stringify(q)}`;
-let askCtl = null;
-function openAsk() {
-  openModal('Ask for math', `<form id="askF" class="askf"><label for="askQ" class="mute small left">Describe what you want to calculate or graph. The lines are added to this sheet as sliders and equations you can edit.</label>
-    <textarea id="askQ" rows="3" placeholder="e.g. a damped spring with sliders for damping and stiffness"></textarea>
-    <div class="askx">${['projectile motion with launch angle and speed sliders', 'compare sin(x) with its Taylor polynomials', 'the eigenvectors of a 2×2 matrix with sliders', 'a normal distribution with mean and spread sliders'].map(s => `<button type="button" class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-    <div class="askb"><button class="on" id="askGo">Add to sheet</button><span id="askBusy" class="busy" hidden><i></i>Thinking…</span><button type="button" id="askStop" hidden>Stop</button></div><p class="mute small left">Uses your Claude usage. You will be asked before anything is sent.</p></form>`, () => askCtl?.abort());
-  $('#askF').onsubmit = e => { e.preventDefault(); runAsk($('#askQ').value.trim()); };
-  $('#askQ').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#askF').requestSubmit(); } };
-  $('#mbody').onclick = e => { const c = e.target.closest('[data-q]'); if (c) { $('#askQ').value = c.dataset.q; $('#askQ').focus(); } if (e.target.id === 'askStop') askCtl?.abort(); };
-}
-async function runAsk(q) {
-  if (!q || askCtl) return;
-  const s = await useCap('sample'); if (!s) { toast('Asking Claude is not available here'); return; }
-  askCtl = new AbortController(); $('#askBusy').hidden = false; $('#askStop').hidden = false; $('#askGo').disabled = true;
-  try {
-    const r = await s.json(ASK_PROMPT(q), {signal: askCtl.signal});
-    const rows = (Array.isArray(r?.rows) ? r.rows : []).filter(x => typeof x?.latex === 'string' && x.latex.trim()).slice(0, 16);
-    if (!rows.length) { toast('No math came back. Try rewording.'); return; }
-    let after = rowOf(active) && !rowOf(active).src?.trim() && !rowOf(active).type ? null : active;
-    const blank = rowOf(active) && !rowOf(active).type && !rowOf(active).src.trim() ? active : null;
-    const made = [];
-    rows.unshift({latex: '"' + (typeof r.note === 'string' && r.note.trim() ? r.note.trim() : q)});
-    for (const x of rows) { const i = after ? sheet.rows.findIndex(z => z.id === after) + 1 : sheet.rows.length; const nr = newRow(x.latex.trim(), sheet.rows.length); if (isFinite(x.min) && isFinite(x.max) && +x.max > +x.min) { nr.min = +x.min; nr.max = +x.max; } sheet.rows.splice(i, 0, nr); after = nr.id; made.push(nr); }
-    if (blank) sheet.rows = sheet.rows.filter(z => z.id !== blank);
-    closeModal(); renderRows(); evaluate(); activate(made[made.length - 1].id, false); changed();
-    toast(`Added ${made.length} lines`);
-  } catch (e) {
-    const c = e?.code;
-    if (c === 'cancelled' || e?.name === 'AbortError') {}
-    else if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) toast('Asking Claude is not available here.');
-    else if (c === 'rate_limited') toast('Claude is busy or your usage limit was reached. Try again later.');
-    else if (c === 'invalid_json' || c === 'empty_completion' || c === 'refused') toast('That did not work. Try rewording.');
-    else toast('Could not reach Claude. Try again.');
-  } finally { askCtl = null; if ($('#askBusy')) { $('#askBusy').hidden = true; $('#askStop').hidden = true; $('#askGo').disabled = false; } }
-}
-$('#askBtn').onclick = openAsk;
 
 // ---- algebra engine chip ----
 function renderCasChip() {
@@ -4109,7 +4111,7 @@ cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  zoomAt(px, py, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)));
+  zoomAt(px, py, Math.exp(-e.deltaY * (e.deltaMode ? 0.08 : 0.0025)));
 }, {passive: false});
 function zoomAt(px, py, k) {
   if (gview === '3d') { v3.R = Math.max(0.05, Math.min(1e4, v3.R / k)); draw3(); return; }
@@ -4121,9 +4123,25 @@ function zoomAt(px, py, k) {
 }
 let poiT = null;
 function viewChanged() { pinned = null; draw(); clearTimeout(poiT); poiT = setTimeout(() => { computePOI(); draw(); }, 150); changed(false); }
-$('#zin').onclick = () => zoomAt(W / 2, H / 2, 1.5);
-$('#zout').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5);
+// +/- buttons glide to the new zoom; clicks during a glide add to where it is heading
+let zAnim = null;
+function animZoom(k) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { zoomAt(W / 2, H / 2, k); return; }
+  const now = performance.now();
+  if (zAnim) { zAnim.total = zAnim.total - zAnim.done + Math.log(k); zAnim.done = 0; zAnim.t0 = now; return; }
+  zAnim = {total: Math.log(k), done: 0, t0: now};
+  const step = t => {
+    const a = zAnim; if (!a) return;
+    const u = Math.min(1, (t - a.t0) / 240), at = a.total * (1 - (1 - u) ** 3);
+    zoomAt(W / 2, H / 2, Math.exp(at - a.done)); a.done = at;
+    if (u < 1) requestAnimationFrame(step); else zAnim = null;
+  };
+  requestAnimationFrame(step);
+}
+$('#zin').onclick = () => animZoom(1.5);
+$('#zout').onclick = () => animZoom(1 / 1.5);
 $('#zhome').onclick = () => {
+  zAnim = null;
   if (gview === '3d') { Object.assign(v3, {yaw: -0.7, pitch: 0.45, dist: 22, R: 5}); draw3(); return; }
   if (gview === 'c') { Object.assign(cview, {cx: 0, cy: 0, scale: 60}); drawC(); return; }
   Object.assign(view(), {cx: LXm() ? 0 : 0, cy: 0, scale: LXm() || LYm() ? 80 : 50}); viewChanged();
@@ -4262,7 +4280,7 @@ function paint3(g, W, H) {
   });
   const up = e => { p3.delete(e.pointerId); if (!p3.size) gs = null; };
   cv3.addEventListener('pointerup', up); cv3.addEventListener('pointercancel', up);
-  cv3.addEventListener('wheel', e => { e.preventDefault(); v3.R = Math.max(0.05, Math.min(1e4, v3.R * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015)))); draw3(); }, {passive: false});
+  cv3.addEventListener('wheel', e => { e.preventDefault(); v3.R = Math.max(0.05, Math.min(1e4, v3.R * Math.exp(e.deltaY * (e.deltaMode ? 0.08 : 0.0025)))); draw3(); }, {passive: false});
 }
 
 // =================== complex functions and domain coloring ===================
@@ -4292,7 +4310,7 @@ function compileC(n, ctx, G, zn = 'z') {
       if (n.n === zn) return z => z;
       if (n.n === 'i') return () => [0, 1];
       let v; try { v = G[n.n]; } catch (e) { throw e; }
-      if (typeof v !== 'number') throw new MErr(`“${n.n}” is not defined`, {undef: n.n});
+      if (typeof v !== 'number') throw new MErr(`${mv(n.n)} is not defined`, {undef: n.n});
       const cv_ = [v, 0]; return () => cv_;
     }
     case 'neg': { const a = c(n.a); return z => { const r = a(z); return [-r[0], -r[1]]; }; }
@@ -4308,7 +4326,7 @@ function compileC(n, ctx, G, zn = 'z') {
       break;
     }
     case 'call': {
-      const f = CFN[n.f]; if (!f || n.args.length !== 1) throw new MErr(`${n.f} is not available for complex numbers`);
+      const f = CFN[n.f]; if (!f || n.args.length !== 1) throw new MErr(`${mf(n.f)} is not available for complex numbers`);
       const a = c(n.args[0]); return z => f(a(z));
     }
   }
@@ -4372,7 +4390,7 @@ function hsl(h, s, l) {
   });
   const up = e => { pc.delete(e.pointerId); if (!pc.size) gs = null; };
   cvc.addEventListener('pointerup', up); cvc.addEventListener('pointercancel', up); cvc.addEventListener('pointerleave', () => { ro.hidden = true; });
-  cvc.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)); cview.scale = Math.max(1e-3, Math.min(1e6, cview.scale * k)); drawC(); }, {passive: false});
+  cvc.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(-e.deltaY * (e.deltaMode ? 0.08 : 0.0025)); cview.scale = Math.max(1e-3, Math.min(1e6, cview.scale * k)); drawC(); }, {passive: false});
 }
 
 // =================== exports ===================
@@ -4440,6 +4458,7 @@ const TEX_NATIVE = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'arcsin', 
 function texSrc(s) {
   let t = s;
   if (!/[\\{}]/.test(s)) { try { t = tex(parse(s, new Set([...s.matchAll(/([a-zA-Z])\(/g)].map(m => m[1]).filter(c => !'xy'.includes(c))))); } catch { t = s; } }
+  t = t.replace(/(^|[^\\])%/g, '$1\\%'); // a bare % would start a LaTeX comment
   return t.replace(/(^|[^\\a-zA-Z])([a-zA-Z]{3,})(?=\()/g, (m, pre, w) => FN_LIST.includes(w) || CAS_FNS.has(w) ? pre + (TEX_NATIVE.has(w) ? '\\' + w : `\\operatorname{${w}}`) : m);
 }
 function pgfplots() {
@@ -4618,8 +4637,6 @@ function boot() {
   $('#graphBtn').classList.add('on');
   renderCasChip();
   if (lsGet('casUsed', 0)) setTimeout(() => CAS.ensure(), 1500);
-  if (!emb) useCap('sample').then(s => { if (!s) $('#askBtn').hidden = true; });
-  else $('#askBtn').hidden = true;
 }
 let casT = null, casPrev = CAS.state;
 CAS.on(() => { renderCasChip(); const moved = CAS.state !== casPrev; casPrev = CAS.state; clearTimeout(casT); casT = setTimeout(() => { if (moved && !animating) evaluate(); else renderOutputs(); }, 30); });
