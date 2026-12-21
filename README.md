@@ -16,6 +16,13 @@ A LaTeX scratchpad calculator with a live graph beside it. Type LaTeX or plain m
 - **Tables** you can move through with the keyboard: Tab and Shift+Tab move between cells, and Backspace in an empty cell steps back (or deletes an empty row)
 - **Export**: LaTeX, TikZ, SVG, GIF, video and standalone interactive pages
 
+## Typing: Visual or LaTeX
+
+The button at the top switches how you type, and **Edit LaTeX** / **Edit visually** under a line switches just that line. Every line is stored as LaTeX either way, so switching loses nothing.
+
+- **Visual** (the default, like Desmos), built on [MathLive](https://mathlive.io): `/` makes a fraction, `^` a power and `_` a subscript, and brackets close themselves. Words turn into math as you type: Greek letters (`theta`, `Omega`), functions (`sin`, `solve`), `sqrt`, `int`, `sum`, `prod`, `lim`, and `>=` or `!=` into ≥ and ≠. A backslash starts a LaTeX command.
+- **LaTeX**: you edit each line's source directly.
+
 ## Running it
 
 Mathpad is a single self-contained HTML file with no build step.
@@ -29,7 +36,7 @@ Mathpad is a single self-contained HTML file with no build step.
 
   then visit http://localhost:8000.
 
-It needs an internet connection to load [KaTeX](https://katex.org) and [Pyodide](https://pyodide.org) from the jsDelivr CDN. Sheets and the snippet library are saved in the browser's `localStorage`.
+It needs an internet connection to load [KaTeX](https://katex.org), [MathLive](https://mathlive.io) and [Pyodide](https://pyodide.org) from the jsDelivr CDN. Without MathLive it falls back to LaTeX typing. Sheets and the snippet library are saved in the browser's `localStorage`.
 
 ## License
 

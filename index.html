@@ -76,6 +76,10 @@ body.splitting,body.splitting *{cursor:col-resize!important;user-select:none}
 .keypad button{min-height:42px;padding:2px;font-size:15px}
 .keypad .katex{font-size:1em}
 .keypad .kpage{background:var(--plane)}
+math-field.mf{display:block;width:100%;font-size:19px;padding:4px 8px;border-radius:6px;background:var(--soft);color:var(--ink);border:0;min-height:38px;outline:none;--caret-color:var(--ink);--primary-color:var(--ink);--selection-background-color:color-mix(in srgb,var(--hi) 55%,transparent);--selection-color:var(--ink);--contains-highlight-background-color:color-mix(in srgb,var(--line) 60%,transparent);--placeholder-color:var(--mute);--smart-fence-opacity:.35}
+math-field.mf:focus,math-field.mf:focus-within{outline:2px solid var(--hi)}
+math-field.mf::part(virtual-keyboard-toggle),math-field.mf::part(menu-toggle){display:none}
+.row.vis .src,.row.vis .tex{display:none!important}
 .right{position:relative;min-height:0;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #cv.drag{cursor:grabbing}
@@ -222,6 +226,7 @@ claude-header{display:flex}
     <button class="ic" id="undoBtn" aria-label="Undo" title="Undo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
     <button class="ic" id="redoBtn" aria-label="Redo" title="Redo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
     <button id="casChip" data-s="off">Exact</button>
+    <button id="modeBtn" title="How you type math: Visual (like Desmos) or LaTeX source. Click to switch." hidden>Visual</button>
     <button id="degBtn" title="Angle units">RAD</button>
     <button id="snipBtn">Library</button>
     <button id="keysBtn">Keypad</button>
@@ -257,6 +262,7 @@ claude-header{display:flex}
 <input type="file" id="importFile" accept=".json,.csv,.tsv,.txt,application/json,text/csv" hidden>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/mathlive@0.111.4/mathlive.min.js"></script>
 <script>
 {
 // MATHPAD_MAIN
@@ -307,7 +313,34 @@ const CONSTS = {pi: Math.PI, e: Math.E, tau: 2 * Math.PI, inf: Infinity, '°': M
 const RELOPS = new Set(['=', '<', '>', '<=', '>=']);
 let parseFlags = {partial: false};
 
+// TeX reads one token as an argument when there are no braces: \frac12 is 1/2 and \sqrt23 is sqrt(2)*3.
+// Brace those single digits (and single commands, as in \frac\pi2) so the parser reads them the same way.
+function texArgs(s) {
+  if (!/\\(?:[dtc]?frac|[dt]?binom|sqrt)(?![a-zA-Z])/.test(s)) return s;
+  let o = '', i = 0;
+  const arg = () => {
+    let j = i; while (s[j] === ' ') j++;
+    if (s[j] === '{') { let d = 0, k = j; for (; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) break; } const inner = s.slice(j + 1, k); i = k + 1; return '{' + texArgs(inner) + '}'; }
+    if (/\d/.test(s[j] || '')) { i = j + 1; return '{' + s[j] + '}'; }
+    const m = s.slice(j).match(/^\\[a-zA-Z]+/);
+    if (m && !/^\\(left|right|big|Big|bigl|bigr|mleft|mright)$/.test(m[0])) { i = j + m[0].length; return '{' + m[0] + '}'; }
+    return '';
+  };
+  while (i < s.length) {
+    const m = s.slice(i).match(/^\\([dtc]?frac|[dt]?binom|sqrt)(?![a-zA-Z])/);
+    if (m) {
+      o += m[0]; i += m[0].length;
+      if (m[1] === 'sqrt') { let j = i; while (s[j] === ' ') j++; if (s[j] === '[') { const k = s.indexOf(']', j); if (k > 0) { o += s.slice(i, k + 1); i = k + 1; } } o += arg(); }
+      else { o += arg(); o += arg(); }
+      continue;
+    }
+    if (s[i] === '\\') { const m2 = s.slice(i).match(/^\\([a-zA-Z]+|.)/); o += m2[0]; i += m2[0].length; continue; }
+    o += s[i++];
+  }
+  return o;
+}
 function tokenize(s, unitMode) {
+  s = texArgs(s);
   const T = []; let i = 0, env = 0, micro = false;
   const push = (k, v) => T.push({k, v});
   const readBraced = () => {
@@ -357,7 +390,7 @@ function tokenize(s, unitMode) {
       if (OPS[name]) { push('sym', OPS[name]); continue; }
       if (CMDS[name]) { push('cmd', CMDS[name]); continue; }
       if (/^(operatorname|mathrm|text|mathit|textrm|mbox|mathsf|textit)$/.test(name)) {
-        const raw = readBraced(), g = raw.replace(/\s+/g, '');
+        const raw = readBraced().replace(/^\\math(?:rm|it)\{([^{}]*)\}$/, '$1'), g = raw.replace(/\s+/g, '');
         if (name !== 'operatorname' && /^(if|for|when|where|,)$/i.test(g)) continue;
         if (/^(otherwise|else)$/i.test(g)) { push('id', 'otherwise'); continue; }
         if (/^and$/i.test(g)) { push('sym', 'and'); continue; }
@@ -2931,13 +2964,14 @@ function rowHTML(r, i) {
       <div class="tex" data-ph="Type LaTeX or math…"></div>
       <div class="out"></div>
       <div class="stepsbox"></div>
-      <div class="racts"><button data-a="copy">Copy LaTeX</button><button data-a="snip">Save as snippet</button><button data-a="dup">Duplicate</button></div>
+      <div class="racts"><button data-a="srcmode" hidden>Edit LaTeX</button><button data-a="copy">Copy LaTeX</button><button data-a="snip">Save as snippet</button><button data-a="dup">Duplicate</button></div>
     </div></div>`;
 }
 function renderRows() {
   rowsEl.innerHTML = sheet.rows.map(rowHTML).join('');
   sheet.rows.forEach(r => { const el = rowEl(r.id); el.querySelector('.src') && (el.querySelector('.src').value = r.src || ''); if (r.type === 'table') renderTable(r); else renderTex(r); });
   autosizeAll();
+  syncVisual(false);
 }
 const rowEl = id => rowsEl.querySelector(`.row[data-id="${id}"]`);
 const rowOf = id => sheet.rows.find(r => r.id === id);
@@ -3126,11 +3160,13 @@ function activate(id, focus = true) {
   if (active !== id) {
     rowsEl.querySelectorAll('.row.active').forEach(e => e.classList.remove('active'));
     active = id; const el = rowEl(id); if (!el) return;
-    el.classList.add('active'); const t = el.querySelector('.src'); if (t) autosize(t);
+    el.classList.add('active'); syncVisual(false); const t = el.querySelector('.src'); if (t) autosize(t);
     if (plots.some(p => p.id === id) || plots3.some(p => p.id === id) || cplots.some(p => p.id === id)) { selected = id; computePOI(); draw(); if (typeof draw3 === 'function') draw3(); if (typeof drawC === 'function') drawC(); }
     renderOutputs();
   }
-  if (focus) { const t = rowEl(id)?.querySelector('.src'); if (t && document.activeElement !== t) { t.focus(); if (!rowOf(id)?.type) t.setSelectionRange(t.value.length, t.value.length); } }
+  const mfa = focus && rowEl(id)?.querySelector('math-field');
+  if (mfa) { if (document.activeElement !== mfa) focusMF(mfa); }
+  else if (focus) { const t = rowEl(id)?.querySelector('.src'); if (t && document.activeElement !== t) { t.focus(); if (!rowOf(id)?.type) t.setSelectionRange(t.value.length, t.value.length); } }
 }
 function addRow(after, src = '') {
   const i = after ? sheet.rows.findIndex(r => r.id === after) + 1 : sheet.rows.length;
@@ -3158,7 +3194,7 @@ rowsEl.addEventListener('input', e => {
     const v = t.value.trim(); while (c.v.length <= i) c.v.push(null);
     c.v[i] = v === '' ? null : (isNaN(+v) ? null : +v);
     const cv = t.parentElement.querySelector('.cv'); if (cv) cv.innerHTML = cellTex(c.v[i], v);
-    while (c.v.length && c.v[c.v.length - 1] === null && r.cols.every(cc => cc.v?.[c.v.length - 1] == null)) { r.cols.forEach(cc => cc.v.length = Math.min(cc.v.length, c.v.length - 1)); }
+    while (c.v.length && c.v[c.v.length - 1] === null && r.cols.every(cc => cc.v?.[c.v.length - 1] == null)) { const n = c.v.length - 1; r.cols.forEach(cc => { if (cc.v) cc.v.length = Math.min(cc.v.length, n); }); }
     evalSoon(250); changed();
     if (i === (r.cols[0].v?.length ?? 0) - 1 && !row.querySelector(`input[data-r="${i + 1}"]`) && i + 1 < TABLE_SHOW) { const sel = t.selectionStart; renderTable(r); const nt = row.querySelector(`input[data-r="${i}"][data-c="${j}"]`); nt?.focus(); nt?.setSelectionRange(sel, sel); }
   }
@@ -3184,6 +3220,7 @@ function setSlider(r, v) {
   const st = r.step ?? 0.1, dec = Math.max(0, -Math.floor(Math.log10(st)));
   r.src = (m ? m[1] : r.src.split('=')[0] + '=') + (+v.toFixed(Math.min(dec, 10)));
   const el = rowEl(r.id); el.querySelector('.src').value = r.src; renderTex(r);
+  const mf = el.querySelector('math-field'); if (mf) mf.value = toMF(r.src);
   evaluate(); changed();
 }
 rowsEl.addEventListener('keydown', e => {
@@ -3230,7 +3267,7 @@ rowsEl.addEventListener('paste', e => {
   const txt = e.clipboardData?.getData('text/plain') || '';
   if (looksLikeCSV(txt)) { e.preventDefault(); const d = parseCSV(txt); if (d?.cols.length) { const tr = addTable(r.id, d); if (!r.src.trim()) delRow(r.id); toast(`Made a table with ${d.cols[0].length.toLocaleString()} rows`); activate(tr.id, false); } }
 });
-rowsEl.addEventListener('focusin', e => { const row = e.target.closest('.row'); if (row && (e.target.classList.contains('src') || e.target.closest('.tbl'))) activate(row.dataset.id, false); });
+rowsEl.addEventListener('focusin', e => { const row = e.target.closest('.row'); if (row && (e.target.classList.contains('src') || e.target.tagName === 'MATH-FIELD' || e.target.closest('.tbl'))) activate(row.dataset.id, false); });
 function resetCode(r) { const it = interps.get(r.id); if (it) { it.reset = true; it.running = false; } evaluate(); }
 rowsEl.addEventListener('click', async e => {
   const row = e.target.closest('.row'); if (!row) return; const r = rowOf(row.dataset.id);
@@ -3256,6 +3293,7 @@ rowsEl.addEventListener('click', async e => {
   if (a === 'export') { await saveFile((codeDefs(r.src)[0]?.name || 'package') + '.mathpad.json', JSON.stringify({mathpad: 1, kind: 'package', rows: [{type: 'code', src: r.src}]}, null, 2), 'application/json'); return; }
   if (a === 'addrow') { const n = Math.max(0, ...r.cols.map(c => c.v?.length || 0)); r.cols.forEach(c => { c.v ||= []; while (c.v.length < n + 1) c.v.push(null); }); renderTable(r); changed(); rowEl(r.id).querySelector(`input[data-r="${Math.min(n, TABLE_SHOW - 1)}"][data-c="0"]`)?.focus(); return; }
   if (a === 'addcol') { const k = (r.cols[0]?.name.match(/_\{?(\d+)/) || [0, nextTableIndex()])[1], names = ['x', 'y', 'z', 'w', 'u', 'v', 'p', 'q', 's']; const used = new Set(r.cols.map(c => c.name)); const nm = names.map(x => `${x}_${k}`).find(x => !used.has(x)) || `c_${r.cols.length}`; r.cols.push({name: nm, v: []}); renderTable(r); evaluate(); changed(); return; }
+  if (a === 'srcmode') { const want = isVisual(r) ? 'latex' : 'visual'; if (want === typeMode) delete r.srcMode; else r.srcMode = want; changed(); syncVisual(true); return; }
   if (a === 'copy') { try { await navigator.clipboard.writeText(r.src); toast('Copied LaTeX'); } catch { toast('Copy was blocked'); } return; }
   if (a === 'snip') { openSnips(); $('#snipName').focus(); return; }
   if (a === 'dup') { if (r.type) { const c = JSON.parse(JSON.stringify(r)); c.id = uid(); sheet.rows.splice(sheet.rows.indexOf(r) + 1, 0, c); renderRows(); evaluate(); changed(); } else addRow(r.id, r.src); return; }
@@ -3352,6 +3390,8 @@ $('#keypad').addEventListener('click', e => {
   if (v === '@shift') { keyShift = !keyShift; renderKeypad(); return; }
   if (v[0] === '@' && v.length > 1) { keyPage = v.slice(1); keyShift = false; renderKeypad(); return; }
   let r = rowOf(active); if (!r || r.type === 'table') r = addRow(active);
+  const mfk = rowEl(r.id).querySelector('math-field');
+  if (mfk) { keyToMF(mfk, v, r); return; }
   const t = rowEl(r.id).querySelector('.src');
   if (v === '⏎') { addRow(r.id); return; }
   if (v === '←') { t.setSelectionRange(Math.max(0, t.selectionStart - 1), Math.max(0, t.selectionStart - 1)); t.focus(); return; }
@@ -3366,6 +3406,117 @@ function insertAt(t, v) {
   if (i >= 0) t.setSelectionRange(st + i, st + i);
 }
 $('#keysBtn').onclick = () => { const k = $('#keypad'); k.hidden = !k.hidden; $('#keysBtn').classList.toggle('on', !k.hidden); if (!k.hidden && !$('#keypad').children.length) renderKeypad(); lsSet('keys', !k.hidden); };
+
+// =================== visual typing (MathLive) ===================
+// Every line is still stored as LaTeX. In Visual mode the active line is edited in a MathLive field,
+// whose output is tidied into LaTeX that Mathpad's parser reads; other lines keep rendering with KaTeX.
+let typeMode = lsGet('typing', 'visual');
+const mlReady = () => !!customElements.get('math-field');
+const isVisual = r => mlReady() && !!r && !r.type && !isNote(r.src || '') && (r.srcMode || typeMode) === 'visual';
+// a line written as plain math (sqrt(x)/2) is shown in the field as its LaTeX
+const toMF = src => { const s = String(src || ''); if (!s.trim() || /[\\{}]/.test(s)) return s; try { return texSrc(s); } catch { return s; } };
+const fromMF = s => texArgs(String(s || '')
+  .replace(/\\operatorname\{\\mathrm\{([^{}]*)\}\}/g, '\\operatorname{$1}')
+  .replace(/\^\{\\tripleprime\}|\^\{\\prime\\prime\\prime\}/g, "'''")
+  .replace(/\^\{\\doubleprime\}|\^\{\\prime\\prime\}/g, "''")
+  .replace(/\^\{\\prime\}|\^\\prime(?![a-zA-Z])/g, "'")
+  .replace(/\\m(left|right)(?![a-zA-Z])/g, '\\$1')
+  .replace(/\\lbrack(?![a-zA-Z])/g, '[').replace(/\\rbrack(?![a-zA-Z])/g, ']')
+  .replace(/\\lbrace(?![a-zA-Z])/g, '\\{').replace(/\\rbrace(?![a-zA-Z])/g, '\\}')
+  .replace(/\\colon(?![a-zA-Z])/g, ':').replace(/\\gt(?![a-zA-Z])/g, '>').replace(/\\lt(?![a-zA-Z])/g, '<')
+  .replace(/\\degree(?![a-zA-Z])/g, '^{\\circ}').replace(/\\exponentialE(?![a-zA-Z])/g, 'e').replace(/\\imaginaryI(?![a-zA-Z])/g, 'i').replace(/\\differentialD(?![a-zA-Z])/g, 'd')
+  .replace(/\\placeholder(\[[^\]]*\])?\{[^{}]*\}/g, '')
+  // MathLive writes m/s² as \mathrm{m/s}^2; the power belongs to the last unit
+  .replace(/\\mathrm\{([^{}]*\/[^{}]*)\}\^(\{[^{}]*\}|\d)/g, (m, u, e) => `\\mathrm{${u}^${e.startsWith('{') ? e : '{' + e + '}'}}`));
+// what typing a word turns into: Greek letters, upright function names, big operators, relations
+const ML_SHORTCUTS = (() => {
+  const m = {};
+  'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho varrho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega'.split(' ').forEach(g => m[g] = '\\' + g);
+  // these capitals look like Latin letters and have no LaTeX command
+  Object.entries({Alpha: 'A', Beta: 'B', Epsilon: 'E', Zeta: 'Z', Eta: 'H', Iota: 'I', Kappa: 'K', Mu: 'M', Nu: 'N', Omicron: 'O', Rho: 'P', Tau: 'T', Chi: 'X'}).forEach(([k, v]) => m[k] = `\\operatorname{${v}}`);
+  const native = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'gcd', 'det', 'arg']);
+  [...FN_LIST, ...Object.keys(FN_ALIAS), 'grad', 'div', 'curl'].filter(w => w.length > 1 && !NO_WORD.has(w) && !['sqrt', 'cbrt', 'nthroot', 'abs'].includes(w)).forEach(w => { m[w] = native.has(w) || /^arc(sin|cos|tan)$/.test(w) ? '\\' + w : `\\operatorname{${w}}`; });
+  Object.assign(m, {
+    sqrt: '\\sqrt{#?}', cbrt: '\\sqrt[3]{#?}', nthroot: '\\sqrt[#?]{#?}', abs: '\\left|#?\\right|',
+    int: '\\int', sum: '\\sum_{#?}^{#?}', prod: '\\prod_{#?}^{#?}', lim: '\\lim_{#?\\to #?}',
+    inf: '\\infty', infty: '\\infty', infinity: '\\infty', partial: '\\partial', nabla: '\\nabla', deg: '^{\\circ}',
+    '>=': '\\ge', '<=': '\\le', '!=': '\\ne', '->': '\\to', '~': '\\sim', '*': '\\cdot', '%': '\\%', '...': '\\ldots'
+  });
+  return m;
+})();
+// a field that was just created takes a moment to accept focus, so keep trying for a few frames
+function focusMF(mf, tries = 0) {
+  if (!mf.isConnected) return;
+  mf.focus();
+  if (mf.hasFocus?.() ?? document.activeElement === mf) { try { mf.executeCommand('moveToMathfieldEnd'); } catch {} return; }
+  if (tries < 30) requestAnimationFrame(() => focusMF(mf, tries + 1));
+}
+function mountMF(r, el) {
+  let mf = el.querySelector('math-field');
+  if (!mf) {
+    mf = document.createElement('math-field'); mf.className = 'mf';
+    el.querySelector('.src').after(mf);
+    Object.assign(mf, {smartFence: true, smartSuperscript: true, smartMode: false, inlineShortcuts: ML_SHORTCUTS, mathVirtualKeyboardPolicy: 'manual', letterShapeStyle: 'tex'});
+    try { mf.placeholder = '\\text{Type math…}'; } catch {}
+    mf.setAttribute('aria-label', 'Line ' + (sheet.rows.indexOf(r) + 1));
+    mf.value = toMF(r.src);
+    mf.addEventListener('input', () => { const t = el.querySelector('.src'); const v = fromMF(mf.getValue('latex-without-placeholders')); if (t.value === v) return; t.value = v; t.dispatchEvent(new Event('input', {bubbles: true})); });
+    mf.addEventListener('keydown', e => mfKey(e, r.id, mf), {capture: true});
+    mf.addEventListener('move-out', e => {
+      const i = sheet.rows.findIndex(x => x.id === r.id), d = e.detail?.direction, j = d === 'upward' ? i - 1 : d === 'downward' ? i + 1 : -1;
+      if (j >= 0 && j < sheet.rows.length) { e.preventDefault(); activate(sheet.rows[j].id); }
+    });
+  }
+  el.classList.add('vis');
+  return mf;
+}
+function mfKey(e, id, mf) {
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  const empty = !mf.getValue('latex-without-placeholders').trim();
+  if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); addRow(id); }
+  else if (e.key === 'Backspace' && empty && sheet.rows.length > 1) { stop(); delRow(id); }
+  else if (e.key === '"' && empty) {
+    // a note is plain text, so it is written in the source box
+    stop(); const r = rowOf(id); r.srcMode = 'latex'; syncVisual(false);
+    const t = rowEl(id).querySelector('.src'); t.value = '"'; t.dispatchEvent(new Event('input', {bubbles: true})); t.focus(); t.setSelectionRange(1, 1);
+  }
+}
+// show the visual editor on the active line only (when that line is in Visual mode)
+function syncVisual(focus) {
+  rowsEl.querySelectorAll('.row.vis').forEach(el => { if (el.dataset.id !== active || !isVisual(rowOf(el.dataset.id))) { el.querySelector('math-field')?.remove(); el.classList.remove('vis'); } });
+  const r = rowOf(active), el = r && rowEl(r.id); if (!el || r.type) return;
+  const b = el.querySelector('[data-a=srcmode]');
+  if (b) { b.hidden = !mlReady() || isNote(r.src || ''); b.textContent = isVisual(r) ? 'Edit LaTeX' : 'Edit visually'; }
+  if (isVisual(r)) { const mf = mountMF(r, el); if (focus) focusMF(mf); }
+  else if (focus) { const t = el.querySelector('.src'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); autosize(t); } }
+}
+// keypad keys into the visual editor: '#' marks where the cursor goes, empty braces become blanks to fill
+function mlInsert(v) {
+  let s = v;
+  if (/^[a-z]+\(#\)$/.test(s)) s = `\\operatorname{${s.slice(0, -3)}}\\left(#\\right)`;
+  else if (s.endsWith('(')) s = s.slice(0, -1) + '\\left(#\\right)';
+  else if (s === '[#]') s = '\\left[#\\right]';
+  return s.replace('#', '#0').replace(/\{\}/g, '{#?}').replace(/\[\]/g, '[#?]');
+}
+function keyToMF(mf, v, r) {
+  if (v === '⏎') { addRow(r.id); return; }
+  mf.focus();
+  const cmd = {'←': 'moveToPreviousChar', '→': 'moveToNextChar', '⌫': 'deleteBackward'}[v];
+  if (cmd) mf.executeCommand(cmd);
+  else mf.executeCommand(['insert', mlInsert(v), {selectionMode: 'placeholder', focus: true, scrollIntoView: true}]);
+}
+function setTypeMode(m) {
+  typeMode = m; lsSet('typing', m);
+  $('#modeBtn').textContent = m === 'visual' ? 'Visual' : 'LaTeX';
+  $('#modeBtn').title = m === 'visual' ? 'Typing math visually, like Desmos. Click to type LaTeX source instead.' : 'Typing LaTeX source. Click to type math visually instead.';
+  syncVisual(true);
+}
+$('#modeBtn').onclick = () => { setTypeMode(typeMode === 'visual' ? 'latex' : 'visual'); toast(typeMode === 'visual' ? 'Visual typing: words like pi, sqrt and int turn into math' : 'LaTeX typing: you edit the source of each line'); };
+customElements.whenDefined('math-field').then(() => {
+  try { MathfieldElement.soundsDirectory = null; MathfieldElement.keypressSound = null; MathfieldElement.plonkSound = null; } catch {}
+  $('#modeBtn').hidden = false; setTypeMode(typeMode);
+  const r = rowOf(active); if (r && isVisual(r) && rowEl(r.id)?.contains(document.activeElement)) syncVisual(true); else syncVisual(false);
+});
 
 // =================== library: snippets, code and example sheets ===================
 const BUILTIN_SNIPS = [
@@ -3600,7 +3751,8 @@ const HELP = [
     ['Variables and sliders', ['a=2'], 'A line like this makes a slider. Press ▶ to animate it.'],
     ['Functions', ['f(x)=x^{2}-3'], 'Define functions and use them on other lines.'],
     ['Piecewise', [{t: 'f(x)=\\{x<0:-x,\\ x^{2}\\}', c: 'braces'}, {t: 'f(x)=\\begin{cases}-x & x<0\\\\ x^{2} & x\\ge0\\end{cases}', c: 'cases'}, {t: 'y=x^{2}\\{0<x<2\\}', c: 'restricted graph'}], ''],
-    ['Notes', ['"Any text'], 'Start a line with " to write a note. Put math between $ signs.']]],
+    ['Notes', ['"Any text'], 'Start a line with " to write a note. Put math between $ signs.'],
+    ['Visual or LaTeX typing', [], 'The button at the top switches how you type. In Visual mode, / makes a fraction, ^ a power and _ a subscript; brackets close themselves; and words turn into math as you type: Greek letters (theta, Omega), functions (sin, solve), sqrt, int, sum, prod and lim, and >= or != into $\\ge$ and $\\ne$. Typing a backslash starts a LaTeX command. In LaTeX mode you edit the source. Edit LaTeX or Edit visually under a line switches just that line.']]],
   ['cas', 'Algebra', [
     ['Expand, factor, simplify', ['factor(x^{3}-1)', 'expand((x+1)^{3})', 'simplify(\\frac{x^{2}-1}{x-1})', 'apart(\\frac{1}{x^{2}-1})', 'together(\\frac{1}{x}+\\frac{1}{x+1})', 'cancel(\\frac{x^{2}+2x+1}{x+1})', 'trigsimp(\\sin^{2}x+\\cos^{2}x)', 'exact(0.125)'], ''],
     ['Solve', [{t: 'solve(x^{2}=2)', c: 'equation'}, {t: 'solve(x^{2}<4)', c: 'inequality'}, {t: 'solve(x+y=3,x-y=1)', c: 'system'}], ''],
@@ -4152,9 +4304,9 @@ function selectRow(id) {
   computePOI(); draw();
 }
 addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName)) { e.preventDefault(); (e.shiftKey ? $('#redoBtn') : $('#undoBtn')).click(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT|MATH-FIELD/.test(document.activeElement?.tagName)) { e.preventDefault(); (e.shiftKey ? $('#redoBtn') : $('#undoBtn')).click(); }
   if (e.key === 'Escape') { closeSnips(); $('#sheetMenu').hidden = true; closeModal(); }
-  if (!/TEXTAREA|INPUT|SELECT/.test(document.activeElement?.tagName) && !e.metaKey && !e.ctrlKey && hasHandler('key')) { if (codeEvent('key', [e.key])) e.preventDefault(); }
+  if (!/TEXTAREA|INPUT|SELECT|MATH-FIELD/.test(document.activeElement?.tagName) && !e.metaKey && !e.ctrlKey && hasHandler('key')) { if (codeEvent('key', [e.key])) e.preventDefault(); }
 });
 // ---- view tabs ----
 let gview = '2d';
@@ -4644,14 +4796,14 @@ store.on(c => {
   if (window.MATHPAD_EMBED) return;
   if (c === 'sheets') {
     if (sheet?.unsaved) { const list = store.list('sheets').sort((a, b) => (b.updated || 0) - (a.updated || 0)); if (list.length) loadSheet(store.get('sheets', lsGet('last', '')) || list[0]); }
-    else if (sheet && !saveT) { const s = store.get('sheets', sheet.id); if (s && (s.updated || 0) > (sheet.updated || 0) && document.activeElement?.tagName !== 'TEXTAREA') loadSheet(s); }
+    else if (sheet && !saveT) { const s = store.get('sheets', sheet.id); if (s && (s.updated || 0) > (sheet.updated || 0) && !/TEXTAREA|MATH-FIELD/.test(document.activeElement?.tagName)) loadSheet(s); }
   }
   if (c === 'blobs' && missingBlobs && sheet) { const s = store.get('sheets', sheet.id); if (s) loadSheet(s); }
   if (c === 'snippets' && !$('#snips').hidden) renderSnips();
 });
 const ready = () => { boot(); if (!window.MATHPAD_EMBED) store.connect(); };
 if (katexOK()) ready(); else addEventListener('load', ready);
-window.mathpad = {parse, tex, simp, expand, compile, tokenize, CAS, get sheet() { return sheet; }, evaluate, results: () => results};
+window.mathpad = {parse, tex, simp, expand, compile, tokenize, CAS, toMF, fromMF, HELP, BUILTIN_SNIPS, get sheet() { return sheet; }, evaluate, results: () => results};
 
 }
 </script>
