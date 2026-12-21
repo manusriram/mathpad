@@ -3208,9 +3208,7 @@ function addCode(after, src) {
   sheet.rows.splice(i, 0, r); renderRows(); evaluate(); activate(r.id); changed();
   return r;
 }
-const CODE_EXAMPLE = `# A code block. Top-level names that hold numbers or lists
-# become sheet variables (use one letter or a subscript like v_x).
-def f(n):
+const CODE_EXAMPLE = `def f(n):
     if n < 2:
         return n
     return f(n - 1) + f(n - 2)
@@ -3785,8 +3783,7 @@ const BUILTIN_SNIPS = [
   ['Regression', 'y_1\\sim a\\,e^{b x_1}']
 ];
 const CODE_SNIPS = [
-  ['Recursive fractal (Koch curve)', `# Koch snowflake edge drawn with recursion
-def koch(x1, y1, x2, y2, depth):
+  ['Recursive fractal (Koch curve)', `def koch(x1, y1, x2, y2, depth):
     if depth == 0:
         line(x1, y1, x2, y2)
         return
@@ -3802,8 +3799,7 @@ def koch(x1, y1, x2, y2, depth):
 
 koch(-6, 0, 6, 0, 4)
 `],
-  ['Bouncing ball physics', `# Press Run. tick(dt) runs every frame; tap the graph to throw the ball.
-p_x, p_y, v_x, v_y = 0, 6, 2.5, 0
+  ['Bouncing ball physics', `p_x, p_y, v_x, v_y = 0, 6, 2.5, 0
 g = 9.8
 
 def tick(dt):
@@ -3826,8 +3822,7 @@ def draw():
     color("red")
     circle(p_x, p_y, 0.3, True)
 `],
-  ['Recursive sequence', `# Logistic map: x_{n+1} = r x_n (1 - x_n)
-def logistic(r, x0, n):
+  ['Recursive sequence', `def logistic(r, x0, n):
     xs = [x0]
     for k in range(n):
         xs.append(r * xs[-1] * (1 - xs[-1]))
@@ -3838,8 +3833,7 @@ for k in range(len(L)):
     point(k / 6, L[k] * 5)
 print("last values:", L[-3:])
 `],
-  ['Drag a point', `# Drag on the graph to move the point; its position becomes q_x and q_y
-q_x, q_y = 2, 1
+  ['Drag a point', `q_x, q_y = 2, 1
 
 def drag(x, y):
     global q_x, q_y
@@ -3852,8 +3846,7 @@ def draw():
     circle(q_x, q_y, 0.2, True)
     text(q_x + 0.3, q_y + 0.3, "(" + str(round(q_x, 2)) + ", " + str(round(q_y, 2)) + ")")
 `],
-  ['Key presses', `# Click the graph, then use the arrow keys
-k_x, k_y = 0, 0
+  ['Key presses', `k_x, k_y = 0, 0
 
 def key(name):
     global k_x, k_y
@@ -3901,7 +3894,7 @@ const EXAMPLES = [
     'dsolve(h\'\'+4h=0)',
     'u_{t}=0.5u_{xx}',
     'u(x,0)=e^{-x^{2}}',
-    {code: '# Fibonacci with recursion. One-letter names (or subscripts like n_f) are shared with the math lines.\ndef F(n):\n    if n < 2:\n        return n\n    return F(n - 1) + F(n - 2)\n\nn_f = F(12)\n'},
+    {code: 'def F(n):\n    if n < 2:\n        return n\n    return F(n - 1) + F(n - 2)\n\nn_f = F(12)\n'},
     'F(10)',
     'n_{f}+1']},
   {name: 'Calculus', view: {cx: 0, cy: 0, scale: 50}, rows: [
@@ -3942,9 +3935,11 @@ function exampleToSheet(ex) {
   });
   return {id: 's' + Date.now().toString(36), name: ex.name, rows, view: {cx: 0, cy: 0, scale: 50, ...(ex.view || {}), mode: ex.mode || '2d'}, deg: false, created: Date.now()};
 }
+// a library preview is typeset like a line, so names such as taylor and solve come out upright
+const snipTex = src => { try { return fillCells(texSrc(src), FADED_ZERO); } catch { return src; } };
 function renderSnips() {
   const mine = store.list('snippets').sort((a, b) => a.name.localeCompare(b.name));
-  const item = (name, src, id, type) => `<div class="sitem" data-src="${esc(src)}"${type ? ` data-type="${type}"` : ''}><div><div class="nm">${esc(name)}</div><div class="pv${type === 'code' ? ' code' : ''}">${type === 'code' ? esc(src.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 3).join('\n')) : KS(src)}</div></div>${id ? `<button class="ic" data-del="${esc(id)}" aria-label="Delete from library">✕</button>` : ''}</div>`;
+  const item = (name, src, id, type) => `<div class="sitem" data-src="${esc(src)}"${type ? ` data-type="${type}"` : ''}><div><div class="nm">${esc(name)}</div><div class="pv${type === 'code' ? ' code' : ''}">${type === 'code' ? esc(src.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 3).join('\n')) : KS(snipTex(src))}</div></div>${id ? `<button class="ic" data-del="${esc(id)}" aria-label="Delete from library">✕</button>` : ''}</div>`;
   $('#slist').innerHTML =
     '<div class="sh">Yours</div>' + (mine.length ? mine.map(s => item(s.name, s.src, s.id, s.type)).join('') : '<p class="mute small left" style="padding:0 14px">Save any line or code block to reuse it. Use Import to add a .mathpad.json package.</p>') +
     `<div class="sh">Example sheets</div><div class="exs">${EXAMPLES.map((x, i) => `<button data-ex="${i}">${esc(x.name)}</button>`).join('')}</div>` +
