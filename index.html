@@ -35,7 +35,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 .menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 .menu button.cur{font-weight:700}
 .menu .rn{display:flex;gap:6px;padding:4px}.menu .rn button{width:auto;flex:none;border:1px solid var(--line);padding:6px 14px}.menu .rn input{flex:1;min-width:120px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:16px;background:var(--bg)}
-.app{flex:1;display:grid;grid-template-columns:var(--lw,minmax(300px,420px)) minmax(0,1fr);min-height:0;position:relative}
+.app{flex:1;display:grid;grid-template-columns:var(--lw,minmax(var(--lwmin,300px),420px)) minmax(0,1fr);min-height:0;position:relative}
 .left{position:relative;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--bg)}
 .split{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:col-resize;z-index:7;touch-action:none}
 .split::after{content:'';position:absolute;top:0;bottom:0;left:5px;width:3px;border-radius:2px;background:transparent;transition:background .15s}
@@ -64,27 +64,45 @@ body.splitting,body.splitting *{cursor:col-resize!important;user-select:none}
 .slider{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px;align-items:center;width:100%}
 .slider input[type=range]{width:100%;accent-color:var(--ink)}
 .slider input.lim{width:58px;min-height:32px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;font-size:16px;text-align:center;background:var(--bg)}
+.limw{position:relative;display:block}
+.limt{position:absolute;inset:1px;border-radius:5px;background:var(--bg);display:grid;place-items:center;pointer-events:none;font-size:16px;overflow:hidden}
+.limw:focus-within .limt{display:none}
 .slider .play{width:32px;min-height:32px;padding:0;border-radius:50%}
 .dom{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute);width:100%;justify-content:flex-end;flex-wrap:wrap;white-space:nowrap}
 .dom input{width:66px;min-height:32px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:16px;background:var(--bg)}
 .racts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .row:not(.active) .racts{display:none}
 .racts button{min-height:34px;font-size:14px;padding:4px 10px}
+.racts .ib{min-width:38px;padding:4px 9px;gap:6px}
+.racts .ib svg{width:18px;height:18px;flex:none}
+.racts .ib .katex{font-size:1.05em}
+.racts .fx{display:inline-flex;align-items:center;font-size:15px}
+.racts .lt{font:13px/1 ui-monospace,SFMono-Regular,Menlo,monospace}
+.racts .fx .caret{display:inline-block;width:1.5px;height:1.05em;margin:0 1px;background:currentColor;animation:caretBlink 1.1s steps(1) infinite}
+@keyframes caretBlink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.racts .fx .caret{animation:none}}
 .xdel{position:absolute;top:6px;right:6px;z-index:1;width:28px;height:28px;min-height:0;min-width:0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer}.xdel:hover,.xdel:focus-visible{color:var(--bad);background:var(--soft)}.xdel svg{pointer-events:none}.row>.cell{padding-right:40px}
 .addrow{margin:10px 12px;border-style:dashed}
 .keypad{border-top:1px solid var(--line);padding:8px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;background:var(--soft)}
 .keypad button{min-height:42px;padding:2px;font-size:15px}
 .keypad .katex{font-size:1em}
 .keypad .kpage{background:var(--plane)}
+.keypad .kdeg{background:var(--plane);font-weight:600}
+.keypad .karr{width:1.55em;height:.8em;overflow:visible}
 math-field.mf{display:block;width:100%;font-size:19px;padding:4px 8px;border-radius:6px;background:var(--soft);color:var(--ink);border:0;min-height:38px;outline:none;--caret-color:var(--ink);--primary-color:var(--ink);--selection-background-color:color-mix(in srgb,var(--hi) 55%,transparent);--selection-color:var(--ink);--contains-highlight-background-color:color-mix(in srgb,var(--line) 60%,transparent);--placeholder-color:var(--mute);--smart-fence-opacity:.35}
 math-field.mf:focus,math-field.mf:focus-within{outline:2px solid var(--hi)}
 math-field.mf::part(virtual-keyboard-toggle),math-field.mf::part(menu-toggle){display:none}
 .row.vis .src,.row.vis .tex{display:none!important}
+.mdot{position:absolute;z-index:3;width:13px;height:13px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%);cursor:nwse-resize;touch-action:none}
+.mdot::before{content:'';position:absolute;inset:-14px;border-radius:50%}
+.mdot:hover,.mdot.drag{background:color-mix(in srgb,var(--ink) 75%,var(--hi))}
+.mdot[hidden]{display:none}
 .right{position:relative;min-height:0;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #cv.drag{cursor:grabbing}
 .zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .zoom button{width:44px;height:44px;padding:0;background:var(--bg);font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.zoom #zhome[hidden]{display:none}
 .tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.15);white-space:nowrap;transform:translate(-50%,calc(-100% - 12px))}
 .snips{position:absolute;left:0;top:0;bottom:0;width:min(420px,100%);background:var(--bg);border-right:1px solid var(--line);z-index:20;display:flex;flex-direction:column;box-shadow:6px 0 24px rgba(0,0,0,.12)}
 .shead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -108,6 +126,7 @@ math-field.mf::part(virtual-keyboard-toggle),math-field.mf::part(menu-toggle){di
  .split{top:-6px;bottom:auto;left:0;right:0;width:auto;height:12px;cursor:row-resize}
  .split::after{top:4px;bottom:auto;left:0;right:0;width:auto;height:3px}
  .app.nograph .split{display:none}
+ .app.nolines{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0}
  body.splitting,body.splitting *{cursor:row-resize!important}
  .mob{display:inline-flex}
  .top{flex-wrap:nowrap;gap:6px;padding:6px 8px}
@@ -117,8 +136,23 @@ math-field.mf::part(virtual-keyboard-toggle),math-field.mf::part(menu-toggle){di
  .tools button{min-height:38px;padding:4px 9px;font-size:14px;flex:none}
  .tools .ic{width:38px}
 }
-.adds{display:flex;gap:6px;margin:10px 12px}
-.adds button{flex:1;border-style:dashed;min-height:40px;font-size:15px;padding:4px 8px}
+.lbar{flex:none;display:flex;align-items:center;gap:4px;padding:5px 6px;background:linear-gradient(light-dark(#f7f7f6,#24262a),light-dark(#e9e9e7,#1d1f22));border-bottom:1px solid var(--line);position:relative;z-index:8}
+.lsp{flex:1}
+.lbb{width:44px;height:40px;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;color:light-dark(#2b2b2b,#d9d9d6)}
+.lbb:hover,.lbb[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.lbb[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.addw{position:relative}
+.addw .menu{min-width:180px}
+#expandBtn{position:absolute;left:10px;top:10px;z-index:6;background:var(--bg);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.app.nolines{grid-template-columns:0 minmax(0,1fr)}
+.app.nolines .left{visibility:hidden;border:0}
+.app.nolines .vbar{left:64px}
+.left.colors .dot{cursor:pointer;box-shadow:0 0 0 2px var(--bg),0 0 0 4px color-mix(in srgb,var(--c) 45%,transparent)}
+.cpop{position:fixed;z-index:40;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;display:grid;grid-template-columns:repeat(4,36px);gap:6px}
+.cpop button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:3px solid var(--c);background:var(--c)}
+.cpop button.cur{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.cpop label{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);padding:2px 2px 0;cursor:pointer}
+.cpop input[type=color]{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .row.code .gut,.row.table .gut{background:color-mix(in srgb,var(--plane) 70%,var(--soft))}
 .row.code .src,.row.code:not(.active) .src{position:static;opacity:1;pointer-events:auto;height:auto;min-height:60px;padding:8px 10px;tab-size:4;white-space:pre;overflow:auto;font-size:14px;line-height:1.5;background:var(--soft)}
 .chead{display:flex;align-items:center;gap:6px}
@@ -227,7 +261,6 @@ claude-header{display:flex}
     <button class="ic" id="redoBtn" aria-label="Redo" title="Redo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
     <button id="casChip" data-s="off">Exact</button>
     <button id="modeBtn" title="How you type math: Visual (like Desmos) or LaTeX source. Click to switch." hidden>Visual</button>
-    <button id="degBtn" title="Angle units">RAD</button>
     <button id="snipBtn">Library</button>
     <button id="keysBtn">Keypad</button>
     <button id="exportBtn">Export</button>
@@ -236,9 +269,15 @@ claude-header{display:flex}
   </div>
 </claude-header>
 <div class="app" id="app">
-  <section class="left">
+  <section class="left" id="lines">
+    <div class="lbar">
+      <div class="addw"><button class="lbb" id="addBtn" aria-label="Add a line, code block or table" title="Add" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+        <div class="menu" id="addMenu" hidden><button data-add="row">Line</button><button data-add="code">Code block</button><button data-add="table">Table</button></div></div>
+      <span class="lsp"></span>
+      <button class="lbb" id="colorsBtn" aria-pressed="false" aria-label="Change line colors" title="Change line colors"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6a8 8 0 0 1 2 1.2l2.5-.9 1.7 3-2 1.7a8 8 0 0 1 0 2.4l2 1.7-1.7 3-2.5-.9a8 8 0 0 1-2 1.2l-.5 2.6h-3.4l-.5-2.6a8 8 0 0 1-2-1.2l-2.5.9-1.7-3 2-1.7a8 8 0 0 1 0-2.4l-2-1.7 1.7-3 2.5.9a8 8 0 0 1 2-1.2zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
+      <button class="lbb" id="collapseBtn" aria-label="Hide the lines and show only the graph" title="Hide the lines"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6 6 12l6 6M18 6l-6 6 6 6"/></svg></button>
+    </div>
     <div id="rows"></div>
-    <div class="adds"><button id="addRow">+ Line</button><button id="addCode">+ Code</button><button id="addTable">+ Table</button></div>
     <div class="keypad" id="keypad" hidden></div>
     <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Drag to resize the lines and the graph" title="Drag to resize. Double-click to reset." tabindex="0"></div>
   </section>
@@ -249,6 +288,7 @@ claude-header{display:flex}
     <div class="vbar"><div class="vtabs" role="tablist"><button data-v="2d" class="on">2D</button><button data-v="3d">3D</button><button data-v="c" title="Complex plane" aria-label="Complex plane">ℂ</button></div>
       <select id="gridSel" aria-label="Grid"><option value="cart">Cartesian</option><option value="polar">Polar</option><option value="logx">Log x</option><option value="logy">Log y</option><option value="loglog">Log–log</option></select><span id="vhint"></span></div>
     <div id="cread"></div>
+    <button class="lbb" id="expandBtn" aria-label="Show the lines" title="Show the lines" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6l6 6-6 6M6 6l6 6-6 6"/></svg></button>
     <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zhome" aria-label="Reset view"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8M5 9v11h14V9"/></svg></button></div>
     <div class="tip" id="tip" hidden></div>
   </section>
@@ -688,16 +728,20 @@ function parse(src, userFns) {
       if (t.v === 'begin') {
         p++; const env = t.env, s = absD; absD = 0;
         if (/^([pbBvV]?matrix|array|smallmatrix)$/.test(env)) {
-          const rows = [[]];
+          // an entry left empty counts as 0 (the visual editor shows it as a faded 0)
+          const rows = [[]], Z = () => ({t: 'num', v: 0}); let need = true;
           while (!is('end')) {
             if (!peek()) throw new MErr(`Finish the matrix with $\\texttt{\\textbackslash end\\{${env}\\}}$`, {incomplete: true});
-            if (is('&')) { p++; continue; }
-            if (is('nl')) { p++; rows.push([]); continue; }
-            rows[rows.length - 1].push(expr());
+            if (is('&')) { p++; if (need) rows[rows.length - 1].push(Z()); need = true; continue; }
+            if (is('nl')) { p++; if (need && rows[rows.length - 1].length) rows[rows.length - 1].push(Z()); rows.push([]); need = true; continue; }
+            rows[rows.length - 1].push(expr()); need = false;
             if (!is('&') && !is('nl') && !is('end')) throw new MErr(`Unexpected ${show(peek())} in the matrix`);
           }
           p++; absD = s;
+          if (need && rows[rows.length - 1].length) rows[rows.length - 1].push(Z());
           if (!rows[rows.length - 1].length) rows.pop();
+          if (!rows.length) rows.push([Z()]);
+          const wMax = Math.max(...rows.map(r => r.length)); rows.forEach(r => { if (!r.length) for (let i = 0; i < wMax; i++) r.push(Z()); });
           const w = rows[0]?.length; if (!w || rows.some(r => r.length !== w)) throw new MErr('Every row of the matrix needs the same number of entries');
           const m = {t: 'mat', rows};
           return env === 'vmatrix' ? C('det', m) : m;
@@ -2356,7 +2400,7 @@ function loadSheet(sh) {
   if (!window.MATHPAD_EMBED) lsSet('last', sheet.id);
   active = null; selected = null; hist = []; fut = []; tfAnim.id = null;
   $('#sheetBtn').textContent = sheet.name || 'Untitled';
-  $('#degBtn').textContent = sheet.deg ? 'DEG' : 'RAD';
+  if ($('#keypad').children.length) renderKeypad();
   $('#gridSel').value = sheet.view.grid || 'cart';
   autoTab = '';
   renderRows(); setView(sheet.view.mode || '2d'); evaluate();
@@ -2945,7 +2989,25 @@ function evaluate() {
 const rowsEl = $('#rows');
 const STEPS_BTN = '<button class="mini" data-a="steps">Steps</button>';
 const EXACT_DIGITS = 10;
+// line actions as icons; the words stay as tooltips and screen-reader labels
+const ICON = (d, label) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>${label || ''}`;
+const ICONS = {
+  copy: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>',
+  save: '<path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
+  dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/><path d="M14.5 11.5v6M11.5 14.5h6"/>',
+  pen: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'
+};
+let RACT_HTML = '';
+// the switch shows what it switches to: LaTeX source (pencil + typewriter LaTeX) or visual editing (f(x) with a cursor)
+const srcModeHTML = toLatex => ICON(ICONS.pen, toLatex ? '<code class="lt">&lt;LaTeX&gt;</code>' : `<span class="fx">${KS('f(x')}<i class="caret"></i>${KS(')')}</span>`);
+function buildRactHTML() {
+  RACT_HTML = `<button class="ib" data-a="srcmode" title="Edit LaTeX" aria-label="Edit LaTeX" hidden>${srcModeHTML(true)}</button>`
+    + `<button class="ib" data-a="copy" title="Copy LaTeX" aria-label="Copy LaTeX">${ICON(ICONS.copy)}</button>`
+    + `<button class="ib" data-a="snip" title="Save as snippet" aria-label="Save as snippet">${ICON(ICONS.save)}</button>`
+    + `<button class="ib" data-a="dup" title="Duplicate" aria-label="Duplicate">${ICON(ICONS.dup)}</button>`;
+}
 function rowHTML(r, i) {
+  if (!RACT_HTML) buildRactHTML();
   const xdel = `<button class="xdel" data-a="del" aria-label="Delete line ${i + 1}" title="Delete line"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
   const gut = `<div class="gut"><button class="dot" style="--c:${r.color}" aria-label="Show or hide line ${i + 1} on the graph"></button><span>${i + 1}</span></div>`;
   if (r.type === 'code') return `<div class="row code${r.id === active ? ' active' : ''}" data-id="${r.id}">${gut}${xdel}
@@ -2964,7 +3026,7 @@ function rowHTML(r, i) {
       <div class="tex" data-ph="Type LaTeX or math…"></div>
       <div class="out"></div>
       <div class="stepsbox"></div>
-      <div class="racts"><button data-a="srcmode" hidden>Edit LaTeX</button><button data-a="copy">Copy LaTeX</button><button data-a="snip">Save as snippet</button><button data-a="dup">Duplicate</button></div>
+      <div class="racts">${RACT_HTML}</div>
     </div></div>`;
 }
 function renderRows() {
@@ -3003,7 +3065,7 @@ function renderTex(r) {
   }
   // initial conditions like y(0)=1 or u(x,0)=… keep their function notation
   const ic = s.match(/^(\s*[A-Za-z](?:_\{?t\}?)?'*\s*\(\s*(?:-?[\d.]+|x\s*,\s*0)\s*\)\s*)=(.*)$/);
-  K(ic ? ic[1].replace(/_t\b/, '_{t}') + '=' + texSrc(ic[2]) : (vecOpOf(s) ? vecOpTex(s) : texSrc(s)), el, false);
+  K(fillCells(ic ? ic[1].replace(/_t\b/, '_{t}') + '=' + texSrc(ic[2]) : (vecOpOf(s) ? vecOpTex(s) : texSrc(s)), FADED_ZERO), el, false);
 }
 const inlineMath = s => esc(s).split(/(\$[^$]+\$)/).map(part => /^\$[^$]+\$$/.test(part) ? KS(part.slice(1, -1).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")) : part).join('');
 function stepsHTML(steps) {
@@ -3075,7 +3137,7 @@ function renderOutputs() {
       if (res.undefs?.length) h += res.undefs.filter(n => n.length < 12 && !n.includes("'")).map(n => `<button class="val" data-slider="${esc(n)}">add slider ${KS(varTex(n))}</button>`).join('');
     } else if (res.slider) {
       const s = res.slider, mn = r.min ?? Math.min(-10, s.value), mx = r.max ?? Math.max(10, s.value), st = r.step ?? (mx - mn > 50 ? 1 : 0.1);
-      h = `<div class="slider"><button class="play" data-a="play" aria-label="Animate">${r.playing ? '❚❚' : '▶'}</button><input class="lim" data-lim="min" value="${mn}" inputmode="decimal" aria-label="Slider minimum"><input type="range" min="${mn}" max="${mx}" step="${st}" aria-label="${esc(s.name)}"><input class="lim" data-lim="max" value="${mx}" inputmode="decimal" aria-label="Slider maximum"></div>`;
+      h = `<div class="slider"><button class="play" data-a="play" aria-label="Animate">${r.playing ? '❚❚' : '▶'}</button><span class="limw"><input class="lim" data-lim="min" value="${mn}" inputmode="decimal" aria-label="Slider minimum"><span class="limt" aria-hidden="true">${KS(fmtN(mn))}</span></span><input type="range" min="${mn}" max="${mx}" step="${st}" aria-label="${esc(s.name)}"><span class="limw"><input class="lim" data-lim="max" value="${mx}" inputmode="decimal" aria-label="Slider maximum"><span class="limt" aria-hidden="true">${KS(fmtN(mx))}</span></span></div>`;
     } else if (res.stat) {
       h = `<div class="scap">${inlineMath(res.stat.label)}</div><table class="stat">${res.stat.rows.map(([k, v]) => `<tr><th>${inlineMath(k)}</th><td>${KS(fmtN(v))}</td></tr>`).join('')}</table>`;
     } else if (res.fit) {
@@ -3273,7 +3335,7 @@ rowsEl.addEventListener('click', async e => {
   const row = e.target.closest('.row'); if (!row) return; const r = rowOf(row.dataset.id);
   const b = e.target.closest('button');
   const a = b?.dataset.a;
-  if (b?.classList.contains('dot')) { r.hidden = !r.hidden; evaluate(); changed(); return; }
+  if (b?.classList.contains('dot')) { if ($('#lines').classList.contains('colors')) { cpop ? closeCPop() : openCPop(r, b); return; } r.hidden = !r.hidden; evaluate(); changed(); return; }
   if (b?.dataset.slider) { addRow(r.id, b.dataset.slider.replace(/^([a-zA-Z]+)_(.+)$/, (m, x, y) => `${x}_{${y}}`) + '=1'); return; }
   if (a === 'fmt') { r.fmt = (r.fmt || 0) + 1; renderOutputs(); return; }
   if (a === 'play') { r.playing = !r.playing; if (r.playing) animate(r); renderOutputs(); return; }
@@ -3347,9 +3409,47 @@ function codeEvent(name, args) {
   return handled;
 }
 const hasHandler = name => [...interps.values()].some(it => it.run?.has(name));
-$('#addRow').onclick = () => addRow(null);
-$('#addCode').onclick = () => addCode(active);
-$('#addTable').onclick = () => addTable(active);
+// ---- the bar above the lines: add menu, colors mode, collapse ----
+const addMenu = $('#addMenu');
+const setAddMenu = open => { addMenu.hidden = !open; $('#addBtn').setAttribute('aria-expanded', String(open)); if (open) addMenu.querySelector('button').focus(); };
+$('#addBtn').onclick = e => { e.stopPropagation(); setAddMenu(addMenu.hidden); };
+addMenu.onclick = e => {
+  const b = e.target.closest('button[data-add]'); if (!b) return; setAddMenu(false);
+  if (b.dataset.add === 'row') addRow(null); else if (b.dataset.add === 'code') addCode(active); else addTable(active);
+};
+addMenu.addEventListener('keydown', e => {
+  const bs = [...addMenu.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); }
+  if (e.key === 'Escape') { e.stopPropagation(); setAddMenu(false); $('#addBtn').focus(); }
+});
+document.addEventListener('click', e => { if (!e.target.closest('.addw')) setAddMenu(false); if (!e.target.closest('.cpop, .dot')) closeCPop(); });
+// colors mode: while on, clicking a line's dot picks its color instead of hiding it
+const MORE_COLORS = ['#d1495b', '#e07a1f', '#e0b000', '#2a9d5c', '#0e9aa7', '#2e6fd8', '#8a5cf5', '#e35d9a', '#8d6e63', '#607d8b', '#111111', '#9e9e9e'];
+let cpop = null;
+function closeCPop() { cpop?.remove(); cpop = null; }
+function setRowColor(r, c) { r.color = c; rowEl(r.id)?.querySelector('.dot')?.style.setProperty('--c', c); evaluate(); changed(); }
+function openCPop(r, dot) {
+  closeCPop();
+  cpop = document.createElement('div'); cpop.className = 'cpop'; cpop.setAttribute('role', 'dialog'); cpop.setAttribute('aria-label', 'Line color');
+  cpop.innerHTML = MORE_COLORS.map(c => `<button style="--c:${c}" data-c="${c}" aria-label="Color ${c}"${c === r.color ? ' class="cur"' : ''}></button>`).join('') + `<label>Custom <input type="color" value="${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#2e6fd8'}"></label>`;
+  document.body.append(cpop);
+  const b = dot.getBoundingClientRect(); cpop.style.left = Math.min(innerWidth - cpop.offsetWidth - 8, b.right + 8) + 'px'; cpop.style.top = Math.max(8, Math.min(innerHeight - cpop.offsetHeight - 8, b.top - 8)) + 'px';
+  cpop.onclick = e => { const c = e.target.closest('button[data-c]')?.dataset.c; if (c) { setRowColor(r, c); closeCPop(); dot.focus(); } };
+  cpop.querySelector('input').oninput = e => setRowColor(r, e.target.value);
+  cpop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeCPop(); dot.focus(); } });
+  cpop.querySelector('.cur, button').focus();
+}
+$('#colorsBtn').onclick = () => {
+  const on = !$('#lines').classList.contains('colors'); $('#lines').classList.toggle('colors', on); $('#colorsBtn').setAttribute('aria-pressed', String(on)); closeCPop();
+  if (on) toast('Click a line\u2019s dot to change its color');
+};
+// collapse the lines to show only the graph
+function setCollapsed(c) {
+  appEl.classList.toggle('nolines', c); $('#expandBtn').hidden = !c;
+  if (c) { appEl.classList.remove('nograph'); $('#expandBtn').focus(); } else $('#collapseBtn').focus();
+}
+$('#collapseBtn').onclick = () => setCollapsed(true);
+$('#expandBtn').onclick = () => setCollapsed(false);
 
 // =================== keypad ===================
 // three pages: 123 (numbers and basics), f(x) (functions and calculus), abc (letters)
@@ -3359,35 +3459,62 @@ const KEYPAGES = {
     ['(', '('], [')', ')'], ['<', '<'], ['>', '>'], ['4', '4'], ['5', '5'], ['6', '6'], ['\\times', '\\cdot '],
     ['|a|', '\\left|#\\right|'], [',', ','], ['\\le', '\\le '], ['\\ge', '\\ge '], ['1', '1'], ['2', '2'], ['3', '3'], ['-', '-'],
     ['\\sqrt{\\square}', '\\sqrt{#}'], ['\\pi', '\\pi '], ['\\%', '\\%'], ['\\{\\,\\}', '\\left\\{#\\right\\}'], ['0', '0'], ['.', '.'], ['=', '='], ['+', '+'],
-    ['\\text{abc}', '@abc'], ['f(x)', '@fx'], ['\\frac{\\square}{\\square}', '\\frac{#}{}'], ['[\\,]', '[#]'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+    ['\\text{abc}', '@abc'], ['f(x)', '@fx'], ['\\frac{\\square}{\\square}', '\\frac{#}{}'], ['[\\,]', '[#]'], ['\\leftarrowtriangle', '←'], ['\\rightarrowtriangle', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
   ],
   fx: [
-    ['\\sin', '\\sin('], ['\\cos', '\\cos('], ['\\tan', '\\tan('], ['\\ln', '\\ln('], ['\\log', '\\log('], ['e^x', 'e^{#}'], ['e', 'e'], ['\\theta', '\\theta '],
+    ['\\sin', '\\sin('], ['\\cos', '\\cos('], ['\\tan', '\\tan('], ['\\ln', '\\ln('], ['\\log', '\\log('], ['e^x', 'e^{#}'], ['\\theta', '\\theta '], ['@deg', '@deg'],
     ['\\sin^{-1}', '\\arcsin('], ['\\cos^{-1}', '\\arccos('], ['\\tan^{-1}', '\\arctan('], ['\\sqrt[n]{\\square}', '\\sqrt[#]{}'], ['n!', '!'], ['\\binom{n}{k}', '\\binom{#}{}'], ['\\infty', '\\infty '], ['y\'', "'"],
     ['\\int_a^b', '\\int_{#}^{}\\,dx'], ['\\int', '\\int #\\,dx'], ['\\tfrac{d}{dx}', '\\frac{d}{dx}'], ['\\tfrac{\\partial}{\\partial x}', '\\frac{\\partial}{\\partial x}'], ['\\Sigma', '\\sum_{n=1}^{#}'], ['\\Pi', '\\prod_{n=1}^{#}'], ['\\lim', '\\lim_{x\\to #}'], ['\\to', '\\to '],
-    ['\\text{solve}', 'solve(#)'], ['\\text{factor}', 'factor(#)'], ['\\text{expand}', 'expand(#)'], ['\\text{simplify}', 'simplify(#)'], ['\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}', '\\begin{pmatrix}#&\\\\&\\end{pmatrix}'], ['\\det', 'det(#)'], ['\\sim', '\\sim '], ['\\mathrm{m}', '\\mathrm{#}'],
-    ['123', '@main'], ['\\text{abc}', '@abc'], ['\\text{mean}', 'mean(#)'], ['\\text{stdev}', 'stdev(#)'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+    ['\\text{solve}', 'solve(#)'], ['\\text{factor}', 'factor(#)'], ['\\text{expand}', 'expand(#)', '\\text{exp.}'], ['\\text{simplify}', 'simplify(#)', '\\text{simp.}'], ['\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}', '\\begin{pmatrix}#&\\\\&\\end{pmatrix}'], ['\\det', 'det(#)'], ['\\sim', '\\sim '], ['\\mathrm{m}', '\\mathrm{#}'],
+    ['123', '@main'], ['\\text{abc}', '@abc'], ['\\text{mean}', 'mean(#)'], ['\\text{stdev}', 'stdev(#)'], ['\\leftarrowtriangle', '←'], ['\\rightarrowtriangle', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
   ],
   abc: [
     ...'abcdefghijklmnopqrstuvwxyz'.split('').map(c => [c, c]),
     ['\\alpha', '\\alpha '], ['\\beta', '\\beta '], ['\\theta', '\\theta '], ['\\lambda', '\\lambda '], ['\\mu', '\\mu '], ['\\sigma', '\\sigma '],
-    ['123', '@main'], ['\\Uparrow', '@shift'], ['a_n', '_{#}'], ['f(x)', '@fx'], ['\\leftarrow', '←'], ['\\rightarrow', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
+    ['123', '@main'], ['f(x)', '@fx'], ['\\Uparrow', '@shift'], ['a_n', '_{#}'], ['\\leftarrowtriangle', '←'], ['\\rightarrowtriangle', '→'], ['\\text{del}', '⌫'], ['\\hookleftarrow', '⏎']
   ]
 };
 let keyPage = 'main', keyShift = false;
 let KEYS = KEYPAGES.main;
 const CAP_GREEK = new Set(['\\theta ', '\\lambda ', '\\sigma ']); // alpha, beta and mu have no capital in LaTeX
 const keyShown = ([l, v]) => keyShift && /^[a-z]$/.test(v) ? [l.toUpperCase(), v.toUpperCase()] : keyShift && CAP_GREEK.has(v) ? ['\\' + l[1].toUpperCase() + l.slice(2), '\\' + v[1].toUpperCase() + v.slice(2)] : [l, v];
+// KaTeX has no \leftarrowtriangle or \rightarrowtriangle (open-headed arrows), so they are drawn
+const ARROW_SVG = d => `<svg class="karr" viewBox="0 0 24 12" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+const KEY_ART = {'\\leftarrowtriangle': ARROW_SVG('M8 6H22M2 6 8 2.6V9.4Z'), '\\rightarrowtriangle': ARROW_SVG('M2 6H16M22 6 16 2.6V9.4Z')};
+const keyLabel = l => l === '@deg' ? KS(sheet.deg ? '\\text{DEG}' : '\\text{RAD}') : KEY_ART[l] || KS(l);
 function renderKeypad() {
   KEYS = KEYPAGES[keyPage];
-  const names = {'@abc': 'Letters', '@fx': 'Functions', '@main': 'Numbers', '@shift': 'Capital letters'};
-  $('#keypad').innerHTML = KEYS.map((k, i) => { const [l, v] = keyShown(k); return `<button data-k="${i}" aria-label="${esc(names[v] || v)}"${v === '@shift' && keyShift ? ' class="on"' : v[0] === '@' ? ' class="kpage"' : ''}>${KS(l)}</button>`; }).join('');
+  const names = {'@abc': 'Letters', '@fx': 'Functions', '@main': 'Numbers', '@shift': 'Capital letters', '@deg': sheet.deg ? 'Angles in degrees. Switch to radians' : 'Angles in radians. Switch to degrees', '←': 'Left', '→': 'Right'};
+  $('#keypad').innerHTML = KEYS.map((k, i) => { const [l, v] = keyShown(k); return `<button data-k="${i}" aria-label="${esc(names[v] || v)}"${v === '@deg' ? ` class="kdeg" title="${names[v]}"` : v === '@shift' && keyShift ? ' class="on"' : v[0] === '@' ? ' class="kpage"' : ''}${k[2] ? ` data-short="${esc(k[2])}"` : ''}>${keyLabel(l)}</button>`; }).join('');
+  fitKeys();
+}
+// long words (expand, simplify) shorten to exp. and simp. when their key gets too narrow
+const keyFullW = {};
+function fitKeys() {
+  for (const b of $('#keypad').querySelectorAll('button[data-short]')) {
+    const k = KEYS[+b.dataset.k], room = b.clientWidth - 6;
+    if (!room) continue;
+    if (keyFullW[k[0]] == null) { b.innerHTML = KS(k[0]); keyFullW[k[0]] = b.firstElementChild.getBoundingClientRect().width; }
+    const want = keyFullW[k[0]] > room ? k[2] : k[0];
+    if (b.dataset.shown !== want) { b.innerHTML = KS(want); b.dataset.shown = want; }
+  }
+}
+new ResizeObserver(() => fitKeys()).observe($('#keypad'));
+// the narrowest the lines side may get with the keypad open: every key a rounded square that still fits "factor"
+let keypadMinW = 0;
+function measureKeypadMin() {
+  const k = $('#keypad'); if (k.hidden) return 0;
+  const m = document.createElement('button'); m.style.cssText = 'position:absolute;visibility:hidden;width:auto'; m.innerHTML = KS('\\text{factor}'); k.append(m);
+  const w = m.firstElementChild.getBoundingClientRect().width; m.remove();
+  const kw = Math.ceil(Math.max(42, w + 8));
+  return 8 * kw + 7 * 5 + 16 + 1;
 }
 $('#keypad').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
 $('#keypad').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const v = keyShown(KEYS[+b.dataset.k])[1];
   if (v === '@shift') { keyShift = !keyShift; renderKeypad(); return; }
+  if (v === '@deg') { sheet.deg = !sheet.deg; renderKeypad(); evaluate(); changed(false); toast(sheet.deg ? 'Angles in degrees' : 'Angles in radians'); return; }
   if (v[0] === '@' && v.length > 1) { keyPage = v.slice(1); keyShift = false; renderKeypad(); return; }
   let r = rowOf(active); if (!r || r.type === 'table') r = addRow(active);
   const mfk = rowEl(r.id).querySelector('math-field');
@@ -3405,7 +3532,7 @@ function insertAt(t, v) {
   t.setRangeText(clean, st, en, 'end');
   if (i >= 0) t.setSelectionRange(st + i, st + i);
 }
-$('#keysBtn').onclick = () => { const k = $('#keypad'); k.hidden = !k.hidden; $('#keysBtn').classList.toggle('on', !k.hidden); if (!k.hidden && !$('#keypad').children.length) renderKeypad(); lsSet('keys', !k.hidden); };
+$('#keysBtn').onclick = () => { const k = $('#keypad'); k.hidden = !k.hidden; $('#keysBtn').classList.toggle('on', !k.hidden); if (!k.hidden && !$('#keypad').children.length) renderKeypad(); lsSet('keys', !k.hidden); applySplit(); };
 
 // =================== visual typing (MathLive) ===================
 // Every line is still stored as LaTeX. In Visual mode the active line is edited in a MathLive field,
@@ -3414,7 +3541,7 @@ let typeMode = lsGet('typing', 'visual');
 const mlReady = () => !!customElements.get('math-field');
 const isVisual = r => mlReady() && !!r && !r.type && !isNote(r.src || '') && (r.srcMode || typeMode) === 'visual';
 // a line written as plain math (sqrt(x)/2) is shown in the field as its LaTeX
-const toMF = src => { const s = String(src || ''); if (!s.trim() || /[\\{}]/.test(s)) return s; try { return texSrc(s); } catch { return s; } };
+const toMF = src => { const s = String(src || ''); if (!s.trim() || /[\\{}]/.test(s)) return fillCells(s, '\\placeholder{}'); try { return fillCells(texSrc(s), '\\placeholder{}'); } catch { return s; } };
 const fromMF = s => texArgs(String(s || '')
   .replace(/\\operatorname\{\\mathrm\{([^{}]*)\}\}/g, '\\operatorname{$1}')
   .replace(/\^\{\\tripleprime\}|\^\{\\prime\\prime\\prime\}/g, "'''")
@@ -3428,16 +3555,133 @@ const fromMF = s => texArgs(String(s || '')
   .replace(/\\placeholder(\[[^\]]*\])?\{[^{}]*\}/g, '')
   // MathLive writes m/s² as \mathrm{m/s}^2; the power belongs to the last unit
   .replace(/\\mathrm\{([^{}]*\/[^{}]*)\}\^(\{[^{}]*\}|\d)/g, (m, u, e) => `\\mathrm{${u}^${e.startsWith('{') ? e : '{' + e + '}'}}`));
+// ---- matrices: the cells of each \begin{..matrix} in a line of LaTeX ----
+const MAT_ENV = /^([pbBvV]?matrix|smallmatrix)$/;
+const FADED_ZERO = '\\textcolor{#8f9196}{0}';
+// every environment, in the order of its \begin, with where its body starts and ends
+function texEnvs(s) {
+  const out = [], stack = [], re = /\\(begin|end)\{([a-zA-Z*]+)\}/g; let m;
+  while ((m = re.exec(s))) {
+    if (m[1] === 'begin') { const e = {name: m[2], start: m.index, bodyStart: re.lastIndex}; out.push(e); stack.push(e); }
+    else { const e = stack.pop(); if (e) { e.bodyEnd = m.index; e.end = re.lastIndex; } }
+  }
+  return out.filter(e => e.bodyEnd != null);
+}
+// a matrix body as rows of cells, split only at its own & and \\ (not inside braces or inner environments)
+function splitCells(b) {
+  const rows = [[]]; let depth = 0, env = 0, cur = '';
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i];
+    if (c === '\\') {
+      const w = b.slice(i).match(/^\\(begin|end)\{[^}]*\}/);
+      if (w) { env += w[1] === 'begin' ? 1 : -1; cur += w[0]; i += w[0].length - 1; continue; }
+      if (b[i + 1] === '\\' && !depth && !env) { rows[rows.length - 1].push(cur); cur = ''; rows.push([]); i++; continue; }
+      cur += c + (b[i + 1] ?? ''); i++; continue;
+    }
+    if (c === '{') depth++; else if (c === '}') depth--;
+    if (c === '&' && !depth && !env) { rows[rows.length - 1].push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  rows[rows.length - 1].push(cur);
+  if (rows.length > 1 && rows[rows.length - 1].length === 1 && !rows[rows.length - 1][0].trim()) rows.pop();
+  return rows;
+}
+const joinCells = rows => rows.map(r => r.join('&')).join('\\\\');
+// fill every empty matrix entry (and pad short rows) with the given LaTeX
+function fillCells(s, filler) {
+  if (!s.includes('matrix')) return s;
+  for (const e of texEnvs(s).reverse()) {
+    const body = s.slice(e.bodyStart, e.bodyEnd);
+    if (!MAT_ENV.test(e.name) || body.includes('\\begin')) continue;
+    const rows = splitCells(body), w = Math.max(...rows.map(r => r.length));
+    const out = joinCells(rows.map(r => [...r, ...Array(w - r.length).fill('')].map(c => c.trim() ? c : filler)));
+    s = s.slice(0, e.bodyStart) + out + s.slice(e.bodyEnd);
+  }
+  return s;
+}
+// resize the k-th environment of s (a matrix) to nr rows and nc columns
+// (cells taken from src, the matrix as it was when the drag began, so dragging back out restores them)
+function resizeMatrix(s, k, nr, nc, src) {
+  const e = texEnvs(s)[k]; if (!e) return s;
+  src ||= splitCells(s.slice(e.bodyStart, e.bodyEnd));
+  const out = Array.from({length: nr}, (_, i) => Array.from({length: nc}, (_, j) => (src[i]?.[j] || '').trim() || '\\placeholder{}'));
+  return s.slice(0, e.bodyStart) + joinCells(out) + s.slice(e.bodyEnd);
+}
+// In the visual editor, empty matrix entries show a faded 0, and a dot on each matrix's corner drags to add or remove rows and columns
+const MF_STYLE = '.mp-zero{opacity:.32}';
+function mfMatrices(mf) {
+  const envs = texEnvs(mf.value), tables = [...(mf.shadowRoot?.querySelectorAll('.ML__mtable') || [])];
+  return tables.map((t, k) => ({t, k, env: envs[k]})).filter(x => x.env && MAT_ENV.test(x.env.name));
+}
+function patchMF(mf, el) {
+  const sr = mf.shadowRoot; if (!sr || !mf.isConnected) return;
+  if (!sr.querySelector('style.mp')) { const st = document.createElement('style'); st.className = 'mp'; st.textContent = MF_STYLE; sr.append(st); }
+  const mats = mfMatrices(mf);
+  for (const {t} of mats) for (const col of t.children) for (const cell of col.querySelectorAll(':scope > .ML__vlist-t > .ML__vlist-r > .ML__vlist > span')) {
+    const content = cell.lastElementChild; if (!content || content.classList.contains('ML__pstrut')) continue;
+    const vis = content.textContent.replace(/[\u200b\s]/g, '');
+    if (vis === '▢') { const ph = [...content.querySelectorAll('span')].find(x => x.textContent === '▢' && !x.children.length); if (ph) { ph.textContent = '0'; ph.classList.add('mp-zero'); } }
+    else if (!vis) { const z = document.createElement('span'); z.className = 'ML__cmr mp-zero'; z.textContent = '0'; content.append(z); }
+  }
+  placeDots(mf, el, mats);
+}
+function placeDots(mf, el, mats) {
+  const dots = [...el.querySelectorAll('.mdot')], rr = el.getBoundingClientRect(), fr = mf.getBoundingClientRect();
+  mats.forEach(({t, k}, i) => {
+    let d = dots[i];
+    if (!d) { d = document.createElement('span'); d.className = 'mdot'; d.title = 'Drag to add or remove rows and columns'; d.setAttribute('aria-hidden', 'true'); el.append(d); d.addEventListener('pointerdown', e => dragDot(e, mf, el, d)); }
+    if (d.classList.contains('drag')) return;
+    const b = (t.parentElement || t).getBoundingClientRect(), x = b.right + 2, y = b.bottom + 1;
+    d.dataset.k = k; d.hidden = x < fr.left || x > fr.right + 4;
+    d.style.left = (x - rr.left) + 'px'; d.style.top = (y - rr.top) + 'px';
+  });
+  dots.slice(mats.length).forEach(d => d.remove());
+}
+function syncFromMF(mf, el) { const t = el.querySelector('.src'); const v = fromMF(mf.getValue('latex-without-placeholders')); if (t.value === v) return; t.value = v; t.dispatchEvent(new Event('input', {bubbles: true})); }
+function dragDot(e, mf, el, d) {
+  e.preventDefault(); e.stopPropagation(); try { d.setPointerCapture(e.pointerId); } catch {} d.classList.add('drag');
+  const k = +d.dataset.k; let px = e.clientX, py = e.clientY, raf = 0, on = true;
+  const env0 = texEnvs(mf.value)[k]; if (!env0) return;
+  const orig = splitCells(mf.value.slice(env0.bodyStart, env0.bodyEnd));
+  // one row or column at a time, whenever the pointer passes the matrix's corner by more than half a cell
+  const step = () => {
+    raf = 0; if (!on) return;
+    patchMF(mf, el); // measure with the faded zeros in place (MathLive first draws empty cells as a wider box)
+    const env = texEnvs(mf.value)[k], t = mfMatrices(mf).find(m => m.k === k)?.t; if (!env || !t) return;
+    const rows = splitCells(mf.value.slice(env.bodyStart, env.bodyEnd)), nr = rows.length, nc = Math.max(...rows.map(r => r.length));
+    // wait until MathLive has drawn the last change
+    const cols = [...t.children].filter(c => /col-align/.test(c.className)), drawnRows = cols[0]?.querySelectorAll(':scope > .ML__vlist-t > .ML__vlist-r > .ML__vlist > span').length;
+    if (cols.length !== nc || drawnRows !== nr) { raf = requestAnimationFrame(step); return; }
+    const b = (t.parentElement || t).getBoundingClientRect(), cw = Math.max(14, (t.getBoundingClientRect().width + 18) / nc), ch = Math.max(14, b.height / nr);
+    let r2 = nr, c2 = nc;
+    if (px > b.right + cw * 0.6) c2++; else if (px < b.right - cw * 0.6 && nc > 1) c2--;
+    if (py > b.bottom + ch * 0.6) r2++; else if (py < b.bottom - ch * 0.6 && nr > 1) r2--;
+    if (r2 !== nr || c2 !== nc) { mf.value = resizeMatrix(mf.value, k, r2, c2, orig); syncFromMF(mf, el); raf = requestAnimationFrame(step); }
+  };
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    px = ev.clientX; py = ev.clientY; const rr = el.getBoundingClientRect();
+    d.style.left = (px - rr.left) + 'px'; d.style.top = (py - rr.top) + 'px';
+    if (!raf) raf = requestAnimationFrame(step);
+  };
+  const up = ev => { if (ev.pointerId !== e.pointerId) return; on = false; d.classList.remove('drag'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); mf.focus(); patchMF(mf, el); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+function watchMF(mf, el) {
+  let q = false;
+  const run = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; patchMF(mf, el); }); };
+  if (mf.shadowRoot) new MutationObserver(run).observe(mf.shadowRoot, {childList: true, subtree: true, characterData: true});
+  new ResizeObserver(run).observe(mf); run();
+}
 // what typing a word turns into: Greek letters, upright function names, big operators, relations
 const ML_SHORTCUTS = (() => {
   const m = {};
   'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho varrho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega'.split(' ').forEach(g => m[g] = '\\' + g);
-  // these capitals look like Latin letters and have no LaTeX command
-  Object.entries({Alpha: 'A', Beta: 'B', Epsilon: 'E', Zeta: 'Z', Eta: 'H', Iota: 'I', Kappa: 'K', Mu: 'M', Nu: 'N', Omicron: 'O', Rho: 'P', Tau: 'T', Chi: 'X'}).forEach(([k, v]) => m[k] = `\\operatorname{${v}}`);
   const native = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'gcd', 'det', 'arg']);
   [...FN_LIST, ...Object.keys(FN_ALIAS), 'grad', 'div', 'curl'].filter(w => w.length > 1 && !NO_WORD.has(w) && !['sqrt', 'cbrt', 'nthroot', 'abs'].includes(w)).forEach(w => { m[w] = native.has(w) || /^arc(sin|cos|tan)$/.test(w) ? '\\' + w : `\\operatorname{${w}}`; });
   Object.assign(m, {
     sqrt: '\\sqrt{#?}', cbrt: '\\sqrt[3]{#?}', nthroot: '\\sqrt[#?]{#?}', abs: '\\left|#?\\right|',
+    matrix: '\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}', bmatrix: '\\begin{bmatrix}#?&#?\\\\#?&#?\\end{bmatrix}',
     int: '\\int', sum: '\\sum_{#?}^{#?}', prod: '\\prod_{#?}^{#?}', lim: '\\lim_{#?\\to #?}',
     inf: '\\infty', infty: '\\infty', infinity: '\\infty', partial: '\\partial', nabla: '\\nabla', deg: '^{\\circ}',
     '>=': '\\ge', '<=': '\\le', '!=': '\\ne', '->': '\\to', '~': '\\sim', '*': '\\cdot', '%': '\\%', '...': '\\ldots'
@@ -3460,7 +3704,8 @@ function mountMF(r, el) {
     try { mf.placeholder = '\\text{Type math…}'; } catch {}
     mf.setAttribute('aria-label', 'Line ' + (sheet.rows.indexOf(r) + 1));
     mf.value = toMF(r.src);
-    mf.addEventListener('input', () => { const t = el.querySelector('.src'); const v = fromMF(mf.getValue('latex-without-placeholders')); if (t.value === v) return; t.value = v; t.dispatchEvent(new Event('input', {bubbles: true})); });
+    mf.addEventListener('input', () => syncFromMF(mf, el));
+    watchMF(mf, el);
     mf.addEventListener('keydown', e => mfKey(e, r.id, mf), {capture: true});
     mf.addEventListener('move-out', e => {
       const i = sheet.rows.findIndex(x => x.id === r.id), d = e.detail?.direction, j = d === 'upward' ? i - 1 : d === 'downward' ? i + 1 : -1;
@@ -3483,10 +3728,10 @@ function mfKey(e, id, mf) {
 }
 // show the visual editor on the active line only (when that line is in Visual mode)
 function syncVisual(focus) {
-  rowsEl.querySelectorAll('.row.vis').forEach(el => { if (el.dataset.id !== active || !isVisual(rowOf(el.dataset.id))) { el.querySelector('math-field')?.remove(); el.classList.remove('vis'); } });
+  rowsEl.querySelectorAll('.row.vis').forEach(el => { if (el.dataset.id !== active || !isVisual(rowOf(el.dataset.id))) { el.querySelector('math-field')?.remove(); el.querySelectorAll('.mdot').forEach(d => d.remove()); el.classList.remove('vis'); } });
   const r = rowOf(active), el = r && rowEl(r.id); if (!el || r.type) return;
   const b = el.querySelector('[data-a=srcmode]');
-  if (b) { b.hidden = !mlReady() || isNote(r.src || ''); b.textContent = isVisual(r) ? 'Edit LaTeX' : 'Edit visually'; }
+  if (b) { b.hidden = !mlReady() || isNote(r.src || ''); const lbl = isVisual(r) ? 'Edit LaTeX' : 'Edit visually'; if (b.title !== lbl) { b.innerHTML = srcModeHTML(isVisual(r)); b.title = lbl; b.setAttribute('aria-label', lbl); } }
   if (isVisual(r)) { const mf = mountMF(r, el); if (focus) focusMF(mf); }
   else if (focus) { const t = el.querySelector('.src'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); autosize(t); } }
 }
@@ -3769,7 +4014,7 @@ const HELP = [
   ['data', 'Lists and data', [
     ['Lists', ['L=[1,4,9,16]'], 'Ranges: $[1...10]$ or $[0,2,...,20]$. Arithmetic functions element by element. $L[2]$ chooses an item.'],
     ['Statistics', ['mean(L)'], '$\\operatorname{median}$, $\\operatorname{min}$, $\\operatorname{max}$, $\\operatorname{range}$, $\\operatorname{quartile}(L,1)$, $\\operatorname{quantile}(L,0.9)$, $\\operatorname{stdev}$, $\\operatorname{stdevp}$, $\\operatorname{var}$, $\\operatorname{mad}$, $\\operatorname{corr}$, $\\operatorname{spearman}$, $\\operatorname{cov}$, $\\operatorname{covp}$, $\\operatorname{stats}(L)$, $\\operatorname{shuffle}$, $\\operatorname{tscore}$, $\\operatorname{ttest}(L,\\mu)$ or $\\operatorname{ttest}(L_1,L_2)$, $\\operatorname{normalcdf}$, $\\operatorname{invnorm}$, $\\operatorname{tpdf}$, $\\operatorname{binompdf}(n,p,k)$, $\\operatorname{binomcdf}$, $\\operatorname{poissonpdf}(\\lambda,k)$, $\\operatorname{poissoncdf}$.'],
-    ['Tables', [], 'Use + Table, import a CSV, or paste CSV into a line. Columns become lists such as $x_1$ and $y_1$.'],
+    ['Tables', [], 'Use the + button above the lines and pick Table, import a CSV, or paste CSV into a line. Columns become lists such as $x_1$ and $y_1$.'],
     ['Regression', ['y_{1}\\sim a\\,e^{bx_{1}}'], 'Any model with unknown parameters is fitted by least squares.'],
     ['Signals', ['fft(L)'], '$\\operatorname{fft}$ returns magnitudes; $\\operatorname{smooth}(L,k)$ and $\\operatorname{lowpass}(L,a)$ filter; $\\operatorname{histogram}(L)$ plots.']]],
   ['units', 'Units', [
@@ -3878,7 +4123,6 @@ $('#sheetMenu').addEventListener('click', async e => {
   }
 });
 function saveIfDirty() { if (saveT) saveNow(); }
-$('#degBtn').onclick = () => { sheet.deg = !sheet.deg; $('#degBtn').textContent = sheet.deg ? 'DEG' : 'RAD'; evaluate(); changed(false); };
 $('#graphBtn').onclick = () => { $('#app').classList.toggle('nograph'); $('#graphBtn').classList.toggle('on', !$('#app').classList.contains('nograph')); };
 
 // =================== movable divider between the lines and the graph ===================
@@ -3887,13 +4131,15 @@ let split = lsGet('split', {});
 const stacked = () => matchMedia('(max-width:760px)').matches;
 function applySplit() {
   const r = appEl.getBoundingClientRect(), st = stacked();
-  if (split.lw && r.width) appEl.style.setProperty('--lw', Math.round(Math.max(260, Math.min(r.width - 280, split.lw))) + 'px'); else appEl.style.removeProperty('--lw');
+  keypadMinW = st ? 0 : measureKeypadMin();
+  if (keypadMinW) appEl.style.setProperty('--lwmin', keypadMinW + 'px'); else appEl.style.removeProperty('--lwmin');
+  if (split.lw && r.width) appEl.style.setProperty('--lw', Math.round(Math.max(260, keypadMinW, Math.min(r.width - 280, split.lw))) + 'px'); else appEl.style.removeProperty('--lw');
   if (split.gh && r.height) appEl.style.setProperty('--gh', Math.round(Math.max(90, Math.min(r.height - 140, split.gh))) + 'px'); else appEl.style.removeProperty('--gh');
   splitEl.setAttribute('aria-orientation', st ? 'horizontal' : 'vertical');
 }
 function setSplitAt(x, y) {
   const r = appEl.getBoundingClientRect();
-  if (stacked()) split.gh = Math.max(90, Math.min(r.height - 140, y - r.top)); else split.lw = Math.max(260, Math.min(r.width - 280, x - r.left));
+  if (stacked()) split.gh = Math.max(90, Math.min(r.height - 140, y - r.top)); else split.lw = Math.max(260, keypadMinW, Math.min(r.width - 280, x - r.left));
   applySplit();
 }
 splitEl.addEventListener('pointerdown', e => {
@@ -3926,7 +4172,15 @@ const IX = px => { const u = view().cx + (px - W / 2) / view().scale; return LXm
 const IY = py => { const u = view().cy - (py - H / 2) / view().scale; return LYm() ? 10 ** u : u; };
 function resize() { const r = cv.getBoundingClientRect(); DPR = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); draw(); }
 new ResizeObserver(resize).observe(cv);
-function draw() { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; if (gview === '2d') paint(g, W, H); }); } }
+function draw() { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; if (gview === '2d') paint(g, W, H); updHome(); }); } }
+// the Home button shows only when the current view has been moved away from its reset position
+const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+function atHome() {
+  if (gview === '3d') return near(v3.yaw, -0.7) && near(v3.pitch, 0.45) && near(v3.R, 5);
+  if (gview === 'c') return near(cview.cx, 0) && near(cview.cy, 0) && near(cview.scale, 60);
+  const v = view(); return near(v.cx, 0) && near(v.cy, 0) && near(v.scale, LXm() || LYm() ? 80 : 50);
+}
+function updHome() { const b = $('#zhome'); if (!b) return; const h = atHome(); if (b.hidden !== h) { if (h && document.activeElement === b) $('#zin').focus(); b.hidden = h; } }
 function colorOf(v) { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }
 let PAL = null;
 const readPal = () => PAL = {bg: colorOf('--bg'), g1: colorOf('--grid1'), g2: colorOf('--grid2'), axis: colorOf('--axis'), ink: colorOf('--ink'), mute: colorOf('--mute')};
@@ -4305,7 +4559,7 @@ function selectRow(id) {
 }
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT|MATH-FIELD/.test(document.activeElement?.tagName)) { e.preventDefault(); (e.shiftKey ? $('#redoBtn') : $('#undoBtn')).click(); }
-  if (e.key === 'Escape') { closeSnips(); $('#sheetMenu').hidden = true; closeModal(); }
+  if (e.key === 'Escape') { closeSnips(); $('#sheetMenu').hidden = true; closeModal(); closeCPop(); if ($('#lines').classList.contains('colors')) $('#colorsBtn').click(); }
   if (!/TEXTAREA|INPUT|SELECT|MATH-FIELD/.test(document.activeElement?.tagName) && !e.metaKey && !e.ctrlKey && hasHandler('key')) { if (codeEvent('key', [e.key])) e.preventDefault(); }
 });
 // ---- view tabs ----
@@ -4344,7 +4598,7 @@ const v3 = {yaw: -0.7, pitch: 0.45, dist: 22, R: 5};
 function resize3() { const r = cv3.getBoundingClientRect(); if (!r.width) return; W3 = r.width; H3 = r.height; cv3.width = Math.round(W3 * DPR); cv3.height = Math.round(H3 * DPR); draw3(); }
 new ResizeObserver(() => { if (gview === '3d') resize3(); }).observe(cv3);
 let d3 = false;
-function draw3() { if (gview !== '3d' || d3) return; d3 = true; requestAnimationFrame(() => { d3 = false; paint3(g3, W3, H3); }); }
+function draw3() { if (gview !== '3d' || d3) return; d3 = true; requestAnimationFrame(() => { d3 = false; paint3(g3, W3, H3); updHome(); }); }
 const hexRGB = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); const n = m ? parseInt(m[1], 16) : 0x2e6fd8; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 function paint3(g, W, H) {
   if (!sheet || !W) return; if (!PAL) readPal();
@@ -4490,7 +4744,7 @@ const cview = {cx: 0, cy: 0, scale: 60};
 function resizeC() { const r = cvc.getBoundingClientRect(); if (!r.width) return; WC = r.width; HC = r.height; cvc.width = Math.round(WC * DPR); cvc.height = Math.round(HC * DPR); drawC(); }
 new ResizeObserver(() => { if (gview === 'c') resizeC(); }).observe(cvc);
 let dC = false;
-function drawC() { if (gview !== 'c' || dC) return; dC = true; requestAnimationFrame(() => { dC = false; paintC(gc, WC, HC); }); }
+function drawC() { if (gview !== 'c' || dC) return; dC = true; requestAnimationFrame(() => { dC = false; paintC(gc, WC, HC); updHome(); }); }
 const off = document.createElement('canvas');
 function paintC(g, W, H) {
   if (!sheet || !W) return; if (!PAL) readPal();
@@ -4785,7 +5039,7 @@ function boot() {
     const last = store.get('sheets', lsGet('last', ''));
     loadSheet(last || list.sort((a, b) => (b.updated || 0) - (a.updated || 0))[0] || exampleSheet());
   }
-  if (lsGet('keys', false)) { $('#keypad').hidden = false; $('#keysBtn').classList.add('on'); renderKeypad(); }
+  if (lsGet('keys', false)) { $('#keypad').hidden = false; $('#keysBtn').classList.add('on'); renderKeypad(); applySplit(); }
   $('#graphBtn').classList.add('on');
   renderCasChip();
   if (lsGet('casUsed', 0)) setTimeout(() => CAS.ensure(), 1500);
