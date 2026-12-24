@@ -471,7 +471,7 @@ const toast = (m, label, run) => {
 const say = m => { const el = $('#live'); if (el && el.textContent !== m) el.textContent = m; };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const lsGet = (k, d) => { try { const v = localStorage.getItem('mathpad:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem('mathpad:' + k, JSON.stringify(v)); } catch {} };
+const lsSet = (k, v) => { try { localStorage.setItem('mathpad:' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const katexOK = () => typeof katex !== 'undefined';
 const ERR_COLOR = 'light-dark(#cc0000,#ff7a7a)';
 const K = (tex, el, display) => { if (!katexOK()) { el.textContent = tex; return; } try { katex.render(tex, el, {throwOnError: false, errorColor: ERR_COLOR, displayMode: !!display, strict: 'ignore', trust: false}); } catch { el.textContent = tex; } };
@@ -3113,7 +3113,13 @@ function makeStore(app, colls) {
   colls.forEach(c => mem[c] = lsGet('st:' + c, {}));
   // another tab may have saved since this one looked: keep the newer copy of everything (gone: ids removed on purpose)
   const pull = (c, gone = []) => { const now = lsGet('st:' + c, {}), news = []; for (const k in now) if (!gone.includes(k) && (!mem[c][k] || (now[k].updated || 0) > (mem[c][k].updated || 0))) { mem[c][k] = now[k]; news.push(k); } return news; };
-  const persist = (c, gone) => { pull(c, gone); lsSet('st:' + c, mem[c]); };
+  // collections this browser refused to store (full or blocked) are tried again with every save; work is only lost if no other copy is kept
+  const refused = new Set(); let settled = false, pushBad = false, onLost = null;
+  const tell = () => onLost?.(refused.size > 0 && (base ? pushBad : settled));
+  const persist = (c, gone) => {
+    for (const k of new Set([c, ...refused])) { pull(k, k === c ? gone : []); if (lsSet('st:' + k, mem[k])) refused.delete(k); else refused.add(k); }
+    tell();
+  };
   let base = null; const chains = {}; const subs = new Set();
   const use = async n => { for (let i = 0; i < 20 && !window.claude?.use; i++) await sleep(100); try { return (await window.claude?.use?.(n)) ?? null; } catch { return null; } };
   const push = (c, id) => {
@@ -3123,7 +3129,8 @@ function makeStore(app, colls) {
       const it = mem[c][id]; if (!it) return; const ref = base.collection(c).doc(id);
       if (it.deleted) { await ref.delete(); if (mem[c][id] === it) { delete mem[c][id]; persist(c, [id]); } }
       else { const {_s, ...body} = it; await ref.set(body); if (mem[c][id] === it) { it._s = 1; persist(c); } }
-    }).catch(e => { console.warn('save failed', e); if (e?.code === 'quota_exceeded') toast('Your saved data is full. Delete some sheets.'); if (e?.code === 'invalid_argument') toast('This sheet is too large to save.'); });
+      if (pushBad) { pushBad = false; tell(); }
+    }).catch(e => { console.warn('save failed', e); pushBad = true; tell(); if (e?.code === 'quota_exceeded' && !refused.size) toast('Your saved data is full. Delete some sheets.'); if (e?.code === 'invalid_argument') toast('This sheet is too large to save.'); });
   };
   return {
     refresh: c => pull(c),
@@ -3132,8 +3139,10 @@ function makeStore(app, colls) {
     put(c, obj) { const it = {...obj, updated: Date.now()}; delete it._s; mem[c][it.id] = it; persist(c); push(c, it.id); return it; },
     del(c, id) { if (!mem[c][id]) return; mem[c][id] = {id, deleted: 1, updated: Date.now()}; persist(c); push(c, id); },
     on: f => subs.add(f),
+    whenLost(f) { onLost = f; },
     listen() { addEventListener('storage', e => { const c = colls.find(c => e.key === 'mathpad:st:' + c); if (c && pull(c).length) subs.forEach(f => f(c, true)); }); },
-    async connect() {
+    async connect() { try { await this.sync(); } finally { settled = true; tell(); } },
+    async sync() {
       const [db, user] = await Promise.all([use('db'), use('user')]);
       if (!db || !user) return;
       const id = await user.id().catch(() => null); if (!id) return;
@@ -3155,17 +3164,29 @@ function makeStore(app, colls) {
   };
 }
 const store = makeStore('mathpad', ['sheets', 'snippets', 'blobs']);
+// work that could not be saved: say so (at most twice a minute), offer it as a file, and ask before the page closes
+let unsaved = false, warnedAt = -Infinity;
+const askLeave = e => e.preventDefault();
+store.whenLost(bad => {
+  if (!bad) { if (unsaved) { unsaved = false; warnedAt = -Infinity; removeEventListener('beforeunload', askLeave); toast('Your work is saved again'); } return; }
+  if (!unsaved) { unsaved = true; addEventListener('beforeunload', askLeave); }
+  if (performance.now() - warnedAt < 30000) return;
+  warnedAt = performance.now();
+  toast('Not saved: this browser’s storage is full or blocked. Export this sheet to keep it.', 'Export sheet', exportSheetFile);
+});
+const toastSaved = m => { if (!unsaved) toast(m); };
 const COLORS = ['#d1495b', '#2e6fd8', '#2a9d5c', '#8a5cf5', '#e07a1f', '#0e9aa7'];
-const EXAMPLE = [
-  'f(x)=\\sin(x)+\\frac{x}{2}',
+const TOUR = [
+  'a=1.5',
+  'f(x)=a\\sin(x)+\\frac{x}{2}',
   '\\frac{d}{dx}f(x)',
   '\\int_{0}^{\\pi}f(x)\\,dx',
-  'a=1.5',
-  'y=a\\left(x-2\\right)^{2}-3',
-  'x^{2}+y^{2}=4',
   'solve(x^{2}-x-1=0)',
-  '\\sum_{n=1}^{100}\\frac{1}{n^{2}}',
-  '\\sqrt{2}+\\frac{3}{4}'
+  '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}',
+  'x^{2}+y^{2}=16',
+  '\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}^{-1}',
+  '60\\,\\mathrm{mph}\\to\\mathrm{km/h}',
+  'x^{2}+y^{2}+z^{2}=9'
 ];
 const newRow = (src = '', i = 0) => ({id: uid(), src, color: COLORS[i % COLORS.length], hidden: false});
 const blankSheet = () => ({id: 's' + Date.now().toString(36), name: 'Sheet ' + (store.list('sheets').length + 1), rows: [newRow()], view: {cx: 0, cy: 0, scale: 50}, deg: false, created: Date.now(), unsaved: true});
@@ -3207,9 +3228,39 @@ function packSheet() {
   for (const b of store.list('blobs')) if (b.sheet === sheet.id && !keep.has(b.id)) store.del('blobs', b.id);
   return JSON.parse(JSON.stringify({...sheet, rows}, (k, v) => TRANSIENT.has(k) ? undefined : v));
 }
+// Every sheet comes through here, also from files other people made. Settings are written into the page's HTML, so each must be what it claims to be: a number, a color, a plain ID.
+const ROW_NUMS = ['min', 'max', 'step', 'tmin', 'tmax', 'umin', 'umax', 'vmin', 'vmax', 'pa', 'pb', 'fmt'], isNum = x => typeof x === 'number' && Number.isFinite(x), isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const dropBad = (o, keys, ok) => { for (const k of keys) if (o[k] != null && !ok(o[k])) delete o[k]; };
+function cleanSheet(s) {
+  if (s.view != null) {
+    if (!isObj(s.view)) delete s.view;
+    else {
+      const v = s.view; dropBad(v, ['cx', 'cy', 'pdeA', 'pdeB'], isNum); dropBad(v, ['scale', 'asp'], x => isNum(x) && x > 0); dropBad(v, ['xl', 'yl'], x => typeof x === 'string');
+      dropBad(v, ['grid'], x => [...$('#gridSel').options].some(o => o.value === x)); dropBad(v, ['mode'], x => ['2d', '3d', 'c'].includes(x));
+      v.cx ??= 0; v.cy ??= 0; v.scale ??= 50;
+    }
+  }
+  const ids = new Map(), used = new Set();
+  (s.rows || []).forEach((r, i) => {
+    const was = r.id; let id = String(was ?? ''); if (!/^[\w-]+$/.test(id) || used.has(id)) id = uid();
+    used.add(id); r.id = id; if (was != null && !ids.has(was)) ids.set(was, id);
+    if ((r.color != null || r.type !== 'folder') && !/^#[0-9a-f]{3,8}$/i.test(r.color)) r.color = COLORS[i % COLORS.length];
+    dropBad(r, ['type'], x => ['code', 'table', 'folder'].includes(x)); dropBad(r, ['src', 'name'], x => typeof x === 'string'); r.src ??= ''; dropBad(r, ROW_NUMS, isNum);
+    dropBad(r, ['ics'], Array.isArray); if (r.ics) r.ics = r.ics.filter(a => Array.isArray(a) && a.length > 1 && a.every(isNum));
+    dropBad(r, ['st'], isObj); if (r.st) { dropBad(r.st, ['w', 'o'], isNum); dropBad(r.st, ['d'], x => x === 'dash' || x === 'dot'); dropBad(r.st, ['lt'], x => typeof x === 'string'); }
+    if (r.type !== 'table') return;
+    r.cols = (Array.isArray(r.cols) ? r.cols : []).filter(isObj);
+    for (const c of r.cols) {
+      c.name = typeof c.name === 'string' ? c.name : ''; dropBad(c, ['label'], x => typeof x === 'string');
+      dropBad(c, ['big'], b => isObj(b) && Number.isInteger(b.n) && b.n > 0 && b.n < 1e4);
+      if (!c.big) c.v = Array.isArray(c.v) ? c.v.map(x => typeof x === 'string' && x.trim() ? +x : x).map(x => isNum(x) ? x : null) : [];
+    }
+  });
+  for (const r of s.rows || []) if (r.fid != null) { if (ids.has(r.fid)) r.fid = ids.get(r.fid); else delete r.fid; }
+}
 let missingBlobs = false;
 function unpackSheet(sh) {
-  const s = JSON.parse(JSON.stringify(sh));
+  const s = JSON.parse(JSON.stringify(sh)); cleanSheet(s);
   missingBlobs = false;
   for (const r of s.rows || []) for (const [j, c] of (r.cols || []).entries()) {
     if (!c.big) continue;
@@ -3669,7 +3720,8 @@ function evaluate() {
           const e = py(a.e), to = py(a.to);
           if (e && to) res.cas = {op: 'limit', a: {expr: e, var: 'v_' + a.v, to, dir: a.dir > 0 ? '+' : a.dir < 0 ? '-' : '+-'}, start: false, label: 'exact', steps: true};
         } else if (!isN(a) && !(a.t === 'neg' && isN(a.a))) {
-          const e = py(a); if (e && casReady && !/^\(?-?(Integer|Rational)\('?[-\d.e]+'?\)\)?$/.test(e)) res.cas = {op: 'simple', a: {fn: 'exact', expr: e}, start: false, label: 'exact', quietErr: true};
+          const e = py(a), named = e && casReady && [...freeVars(casPrep(a, ctx))].some(n => /^v_/.test(py(V(n)) || 'v_')); // a number from a code block has no exact form
+          if (e && casReady && !named && !/^\(?-?(Integer|Rational)\('?[-\d.e]+'?\)\)?$/.test(e)) res.cas = {op: 'simple', a: {fn: 'exact', expr: e}, start: false, label: 'exact', quietErr: true};
         }
       }
     } catch (e) { results[id] = {err: e.message || String(e), undefs: e.undefs}; }
@@ -4057,20 +4109,20 @@ function buildRactHTML() {
 function rowHTML(r, i) {
   if (!RACT_HTML) buildRactHTML();
   const xdel = `<button class="delete" data-a="del" aria-label="Delete line ${i + 1}" title="Delete line">${ICON('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
-  const gut = `<div class="gutter"><button class="dot" style="--c:${r.type === 'folder' ? 'var(--mute)' : seen(r.color)}" aria-label="Show or hide ${r.type === 'folder' ? 'this folder' : `line ${i + 1}`} on the graph"></button><span>${i + 1}</span></div>`;
-  if (r.type === 'folder') return `<li class="row folder${r.closed ? ' closed' : ''}${r.id === active ? ' active' : ''}" data-id="${r.id}">${gut}${xdel.replace('Delete line', 'Ungroup folder, line').replace('title="Delete line"', 'title="Remove the folder and keep its lines"')}
+  const gut = `<div class="gutter"><button class="dot" style="--c:${r.type === 'folder' ? 'var(--mute)' : esc(seen(r.color))}" aria-label="Show or hide ${r.type === 'folder' ? 'this folder' : `line ${i + 1}`} on the graph"></button><span>${i + 1}</span></div>`;
+  if (r.type === 'folder') return `<li class="row folder${r.closed ? ' closed' : ''}${r.id === active ? ' active' : ''}" data-id="${esc(r.id)}">${gut}${xdel.replace('Delete line', 'Ungroup folder, line').replace('title="Delete line"', 'title="Remove the folder and keep its lines"')}
     <div class="cell"><button class="fold-btn" data-a="fold" aria-expanded="${!r.closed}" aria-label="Open or close this folder">${ICON('<path d="M9 5l8 7-8 7z" fill="currentColor"/>')}</button><input class="folder-name" value="${esc(r.name || '')}" placeholder="Folder name" aria-label="Folder name" autocomplete="off"><span class="mute small folder-count"></span></div></li>`;
-  if (r.type === 'code') return `<li class="row code${r.id === active ? ' active' : ''}" data-id="${r.id}">${gut}${xdel}
+  if (r.type === 'code') return `<li class="row code${r.id === active ? ' active' : ''}" data-id="${esc(r.id)}">${gut}${xdel}
     <div class="cell"><div class="code-tools"></div>
       <textarea class="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code block, line ${i + 1}"></textarea>
       <div class="out"></div>
       <div class="actions"><button data-a="lib">Save to library</button><button data-a="export">Export package</button><button data-a="dup">Duplicate</button></div>
     </div></li>`;
-  if (r.type === 'table') return `<li class="row table${r.id === active ? ' active' : ''}" data-id="${r.id}">${gut}${xdel}
+  if (r.type === 'table') return `<li class="row table${r.id === active ? ' active' : ''}" data-id="${esc(r.id)}">${gut}${xdel}
     <div class="cell"><div class="table-box"></div><div class="out"></div>
       <div class="actions"><button data-a="addrow">+ Row</button><button data-a="addcol">+ Column</button><label class="file-btn">Import CSV<input type="file" accept=".csv,.tsv,.txt,text/csv" data-a="csv" hidden></label></div>
     </div></li>`;
-  return `<li class="row${r.id === active ? ' active' : ''}" data-id="${r.id}">${gut}${xdel}
+  return `<li class="row${r.id === active ? ' active' : ''}" data-id="${esc(r.id)}">${gut}${xdel}
     <div class="cell">
       <textarea class="src" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Line ${i + 1}"></textarea>
       <div class="tex" data-ph="Type LaTeX or math…"></div>
@@ -4527,9 +4579,9 @@ function renderOutputs() {
       if (res.undefs?.length && !fix) h += res.undefs.filter(n => n.length < 12 && !n.includes("'")).map(n => `<button class="val" data-slider="${esc(n)}">add ${wantsPoint(r, n) ? 'point' : 'slider'} ${KS(varTex(n))}</button>`).join('');
     } else if (res.slider) {
       const s = res.slider, mn = r.min ?? Math.min(-10, s.value), mx = r.max ?? Math.max(10, s.value), st = r.step ?? (mx - mn > 50 ? 1 : 0.1);
-      h = `<div class="slider"><button class="play" data-a="play" aria-label="Animate">${r.playing ? '❚❚' : '▶'}</button><span class="limit"><input data-lim="min" value="${mn}" inputmode="decimal" aria-label="Slider minimum"><span class="limit-text" aria-hidden="true">${KS(fmtN(mn))}</span></span><input type="range" min="${mn}" max="${mx}" step="${st}" aria-label="${esc(s.name)}"><span class="limit"><input data-lim="max" value="${mx}" inputmode="decimal" aria-label="Slider maximum"><span class="limit-text" aria-hidden="true">${KS(fmtN(mx))}</span></span></div>`;
+      h = `<div class="slider"><button class="play" data-a="play" aria-label="Animate">${r.playing ? '❚❚' : '▶'}</button><span class="limit"><input data-lim="min" value="${esc(mn)}" inputmode="decimal" aria-label="Slider minimum"><span class="limit-text" aria-hidden="true">${KS(fmtN(mn))}</span></span><input type="range" min="${esc(mn)}" max="${esc(mx)}" step="${esc(st)}" aria-label="${esc(s.name)}"><span class="limit"><input data-lim="max" value="${esc(mx)}" inputmode="decimal" aria-label="Slider maximum"><span class="limit-text" aria-hidden="true">${KS(fmtN(mx))}</span></span></div>`;
     } else if (res.dist) {
-      const D = res.dist, nm = D.name ? varTex(D.name) : 'X', end = (k, v) => `<span class="limit"><input data-prob="${k}" value="${isFinite(v) ? v : v > 0 ? 'inf' : '-inf'}" aria-label="${k === 'pa' ? 'From' : 'To'}"><span class="limit-text" aria-hidden="true">${KS(isFinite(v) ? fmtN(v) : (v < 0 ? '-' : '') + '\\infty')}</span></span>`, le = KS('\\le');
+      const D = res.dist, nm = D.name ? varTex(D.name) : 'X', end = (k, v) => `<span class="limit"><input data-prob="${k}" value="${isFinite(v) ? esc(v) : v > 0 ? 'inf' : '-inf'}" aria-label="${k === 'pa' ? 'From' : 'To'}"><span class="limit-text" aria-hidden="true">${KS(isFinite(v) ? fmtN(v) : (v < 0 ? '-' : '') + '\\infty')}</span></span>`, le = KS('\\le');
       h = (D.asked ? '' : `<div class="prob">${KS('P(')}${end('pa', D.lo)}${le}${KS(nm)}${le}${end('pb', D.hi)}${KS(')=' + numTex(+D.p.toPrecision(6)))}</div>`)
         + `<div class="mute small">${KS(D.d.tex)}${isFinite(D.d.sd) && D.d.kind !== 'normal' ? `; mean ${KS(fmtN(D.d.mean))}, standard deviation ${KS(fmtN(D.d.sd))}` : ''}</div>`;
     } else if (res.stat) {
@@ -4560,8 +4612,8 @@ function renderOutputs() {
       if (res.where) h += `<button class="mini" data-a="goview" data-v="${res.where === '3D' ? '3d' : 'c'}">${res.where === '3D' ? 'Shown in the 3D view' : 'Shown in the ' + KS('\\mathbb{C}') + ' view'}</button>`;
     }
     if (said) h = `<button class="val read" data-fix="${esc(said)}" title="Replace the words with this math">${KS(snipTex(said))}</button>` + h;
-    if (res.dom) h += `<div class="domain">${(() => { try { return KS(varTex(String(res.dom.v))); } catch { return esc(res.dom.v); } })()} from <input data-dom="tmin" value="${res.dom.min}" inputmode="decimal" aria-label="Start"> to <input data-dom="tmax" value="${res.dom.max}" inputmode="decimal" aria-label="End"></div>`;
-    if (res.dom2) h += `<div class="domain">${KS('u')} from <input data-dom="umin" value="${res.dom2.u[0]}" inputmode="decimal" aria-label="u start"> to <input data-dom="umax" value="${res.dom2.u[1]}" inputmode="decimal" aria-label="u end">, ${KS('v')} from <input data-dom="vmin" value="${res.dom2.v[0]}" inputmode="decimal" aria-label="v start"> to <input data-dom="vmax" value="${res.dom2.v[1]}" inputmode="decimal" aria-label="v end"></div>`;
+    if (res.dom) h += `<div class="domain">${(() => { try { return KS(varTex(String(res.dom.v))); } catch { return esc(res.dom.v); } })()} from <input data-dom="tmin" value="${esc(res.dom.min)}" inputmode="decimal" aria-label="Start"> to <input data-dom="tmax" value="${esc(res.dom.max)}" inputmode="decimal" aria-label="End"></div>`;
+    if (res.dom2) h += `<div class="domain">${KS('u')} from <input data-dom="umin" value="${esc(res.dom2.u[0])}" inputmode="decimal" aria-label="u start"> to <input data-dom="umax" value="${esc(res.dom2.u[1])}" inputmode="decimal" aria-label="u end">, ${KS('v')} from <input data-dom="vmin" value="${esc(res.dom2.v[0])}" inputmode="decimal" aria-label="v start"> to <input data-dom="vmax" value="${esc(res.dom2.v[1])}" inputmode="decimal" aria-label="v end"></div>`;
     if (stepBtn && !r.type) h += `<button class="mini${r.showSteps ? ' on' : ''}" data-a="steps">${r.showSteps ? 'Hide steps' : 'Steps'}</button>`;
     if (out.dataset.h !== h) { out.innerHTML = h; out.dataset.h = h; }
     // values that change every frame are written in place so buttons beside them stay clickable
@@ -4582,7 +4634,7 @@ function renderTable(r) {
   const cols = r.cols || [], n = Math.max(0, ...cols.map(c => (c.v || []).length));
   const shown = Math.min(n, TABLE_SHOW);
   let h = '<table class="data-table"><thead><tr>' + cols.map((c, j) => `<th><div class="entry"><span class="entry-tex" aria-hidden="true">${headTex(c.name)}</span><input data-h="${j}" value="${esc(c.name)}" aria-label="Column ${j + 1} name" spellcheck="false"></div>${c.label ? `<div class="column-label">${esc(c.label)}</div>` : ''}</th>`).join('') + '</tr></thead><tbody>';
-  for (let i = 0; i < shown + (n < TABLE_SHOW ? 1 : 0); i++) h += '<tr>' + cols.map((c, j) => { const v = c.v?.[i]; return `<td class="entry"><span class="entry-tex" aria-hidden="true">${cellTex(v)}</span><input data-r="${i}" data-c="${j}" value="${v === undefined || v === null || Number.isNaN(v) ? '' : v}" inputmode="decimal" aria-label="Row ${i + 1}, column ${j + 1}"></td>`; }).join('') + '</tr>';
+  for (let i = 0; i < shown + (n < TABLE_SHOW ? 1 : 0); i++) h += '<tr>' + cols.map((c, j) => { const v = c.v?.[i]; return `<td class="entry"><span class="entry-tex" aria-hidden="true">${cellTex(v)}</span><input data-r="${i}" data-c="${j}" value="${v === undefined || v === null || Number.isNaN(v) ? '' : esc(v)}" inputmode="decimal" aria-label="Row ${i + 1}, column ${j + 1}"></td>`; }).join('') + '</tr>';
   h += '</tbody></table>';
   if (n > TABLE_SHOW) h += `<div class="mute small">Showing the first ${KS(String(TABLE_SHOW))} of ${KS(n.toLocaleString('en-US').replace(/,/g, '{,}'))} rows. All rows are used in calculations.</div>`;
   el.innerHTML = h;
@@ -4964,7 +5016,7 @@ rowsEl.addEventListener('click', async e => {
   if (a === 'reset') { resetCode(r); return; }
   if (a === 'rerun') { resetCode(r); return; }
   if (a === 'help') { openHelp('code'); return; }
-  if (a === 'lib') { const name = (r.src.match(/^#\s*(.+)/)?.[1] || codeDefs(r.src)[0]?.name || 'Code').slice(0, 40); store.put('snippets', {id: 'n' + Date.now().toString(36), name, src: r.src, type: 'code'}); toast('Saved to your library'); return; }
+  if (a === 'lib') { const name = (r.src.match(/^#\s*(.+)/)?.[1] || codeDefs(r.src)[0]?.name || 'Code').slice(0, 40); store.put('snippets', {id: 'n' + Date.now().toString(36), name, src: r.src, type: 'code'}); toastSaved('Saved to your library'); return; }
   if (a === 'export') { await saveFile((codeDefs(r.src)[0]?.name || 'package') + '.mathpad.json', JSON.stringify({mathpad: 1, kind: 'package', rows: [{type: 'code', src: r.src}]}, null, 2), 'application/json'); return; }
   if (a === 'addrow') { const n = Math.max(0, ...r.cols.map(c => c.v?.length || 0)); r.cols.forEach(c => { c.v ||= []; while (c.v.length < n + 1) c.v.push(null); }); renderTable(r); changed(); rowEl(r.id).querySelector(`input[data-r="${Math.min(n, TABLE_SHOW - 1)}"][data-c="0"]`)?.focus(); return; }
   if (a === 'addcol') { const k = (r.cols[0]?.name.match(/_\{?(\d+)/) || [0, nextTableIndex()])[1], names = ['x', 'y', 'z', 'w', 'u', 'v', 'p', 'q', 's']; const used = new Set(r.cols.map(c => c.name)); const nm = names.map(x => `${x}_${k}`).find(x => !used.has(x)) || `c_${r.cols.length}`; r.cols.push({name: nm, v: []}); renderTable(r); evaluate(); changed(); return; }
@@ -5057,8 +5109,8 @@ function openCPop(r, dot) {
   cpop = document.createElement('div'); cpop.className = 'pop color-pop'; cpop.setAttribute('role', 'dialog'); cpop.setAttribute('aria-label', 'Line color and style');
   cpop.innerHTML = MORE_COLORS.map(c => `<button style="--c:${seen(c)}" data-c="${c}" aria-label="Color ${c}"${c === r.color ? ' class="cur"' : ''}></button>`).join('') + `<label>Custom <input type="color" value="${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#2e6fd8'}"></label>
     <div class="dashes" role="group" aria-label="Line style">${dashes.map(([d, n, a]) => `<button data-d="${d}" title="${n}" aria-label="${n}" aria-pressed="${(st.d || '') === d}">${line(a)}</button>`).join('')}</div>
-    <label>Thickness <input type="range" name="w" min="1" max="8" step="0.5" value="${st.w || 2.5}"></label>
-    <label>Opacity <input type="range" name="o" min="0.1" max="1" step="0.05" value="${st.o ?? 1}"></label>
+    <label>Thickness <input type="range" name="w" min="1" max="8" step="0.5" value="${esc(st.w || 2.5)}"></label>
+    <label>Opacity <input type="range" name="o" min="0.1" max="1" step="0.05" value="${esc(st.o ?? 1)}"></label>
     <label><input type="checkbox" name="lab"${st.lab ? ' checked' : ''}>Show label on graph</label>
     <input name="lt" class="label-text" value="${esc(st.lt || '')}" placeholder="Label (blank: the line itself)" aria-label="Label text"${st.lab ? '' : ' hidden'}>`;
   document.body.append(cpop);
@@ -5901,42 +5953,40 @@ def draw():
 ];
 const NOISY = (f, n, s, x0 = 0, dx = 0.5) => { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5; const xs = [], ys = []; for (let i = 0; i < n; i++) { const x = +(x0 + i * dx).toFixed(3); xs.push(x); ys.push(+(f(x) + rnd() * s).toFixed(3)); } return [xs, ys]; };
 const EXAMPLES = [
-  {name: 'Quick tour', rows: EXAMPLE},
-  {name: 'Introduction', rows: [
-    '\\frac{3}{4}+\\sqrt{2}',
-    'a=1.5',
-    'f(x)=a\\sin(x)+\\frac{x}{2}',
-    'g(x)=\\begin{cases}-x & x<0\\\\ x^{2} & x\\ge0\\end{cases}',
-    {hidden: 'factor(x^{3}-1)'},
-    'solve(x^{2}-x-1=0)',
-    'solve(x+y=3,x-y=1)',
-    'taylor(\\cos(x),x,0,6)',
-    {hidden: '\\frac{d}{dx}\\left(x^{2}\\sin x\\right)'},
-    '\\int_{0}^{\\pi}f(x)\\,dx',
-    '\\lim_{x\\to0^{+}}\\frac{|x|}{x}',
-    '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}',
-    'A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}',
-    'A^{-1}',
-    'L=[1...10]',
-    'mean(L^{2})',
-    {table: [{name: 'x_1', v: [0, 1, 2, 3, 4, 5, 6]}, {name: 'y_1', v: [1.1, 1.9, 3.2, 5.6, 8.8, 14.5, 23.9]}]},
-    'y_{1}\\sim c\\,e^{kx_{1}}',
-    'stats(y_{1})',
-    '70\\,\\mathrm{kg}\\cdot9.81\\,\\mathrm{m/s^{2}}',
-    '60\\,\\mathrm{mph}\\to\\mathrm{km/h}',
-    'x^{2}+y^{2}=16',
-    'r=\\cos(3\\theta)',
-    '(2\\cos u\\sin v,2\\sin u\\sin v,2\\cos v+2)',
-    '(2\\cos t,2\\sin t,\\frac{t}{3})',
-    'w=\\frac{z^{3}-1}{z^{2}+1}',
-    'y\'=x-y',
-    'y(0)=1',
-    'dsolve(h\'\'+4h=0)',
-    'u_{t}=0.5u_{xx}',
-    'u(x,0)=e^{-x^{2}}',
-    {code: 'def F(n):\n    if n < 2:\n        return n\n    return F(n - 1) + F(n - 2)\n\nn_f = F(12)\n'},
-    'F(10)',
-    'n_{f}+1']},
+  {name: 'Tour', rows: TOUR},
+  // one folder per area; only the first with graphs is drawn, so they do not cover each other
+  {name: 'Introduction', view: {cx: 0, cy: 1, scale: 50}, rows: [
+    {folder: 'Functions and sliders', open: true, show: true, rows: [
+      'a=1.5', 'b=2', 'f(x)=a\\sin(x)+\\frac{x}{2}', 'f(2)',
+      {src: 'g(x)=\\begin{cases}-x & x<0\\\\ x^{2} & x\\ge0\\end{cases}', st: {d: 'dash'}},
+      {src: 'H=(a,b)', st: {lab: true, lt: 'Drag me'}}]},
+    {folder: 'Numbers and algebra', rows: [
+      '\\frac{3}{4}+\\sqrt{2}', '20\\%\\cdot80', 'N(\\pi,50)', 'factor(x^{3}-1)', 'expand((x+1)^{5})', 'simplify(\\frac{x^{2}-1}{x-1})', 'apart(\\frac{3x+5}{x^{2}+4x+3})',
+      'solve(x^{2}-x-1=0)', 'solve(x+y=3,x-y=1)', 'solve(x^{2}-4<0)', 'solve(x^{2}+2x+5=0)', 'findroot(\\cos(x)-x,1)']},
+    {folder: 'Plain English', rows: [
+      'derivative of x^2 sin x', 'plot sin x from 0 to 2pi', 'solve x^2 - 5x + 6 = 0', 'tangent line to x^2 at x = 1', '20% of 80', 'average of 3, 5, 10']},
+    {folder: 'Calculus', rows: [
+      '\\frac{d}{dx}\\left(x^{2}\\sin x\\right)', '\\frac{\\partial}{\\partial y}\\left(x^{2}y^{3}\\right)', '\\int x\\cos x\\,dx', '\\int_{0}^{\\pi}f(x)\\,dx', 'nintegrate(e^{-x^{2}},0,1)',
+      '\\lim_{x\\to0}\\frac{1-\\cos(x)}{x^{2}}', '\\lim_{x\\to0^{+}}\\frac{|x|}{x}', '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}', '\\prod_{k=1}^{5}k', 'taylor(\\cos(x),x,0,6)']},
+    {folder: '2D graphs', rows: [
+      'x^{2}+y^{2}=16', {src: 'y<-\\frac{x^{2}}{4}', st: {o: 0.5}}, 'y=x^{2}\\{0<x<2\\}', 'r=3\\cos(3\\theta)', '(5\\cos t,2\\sin(2t))', 'G(x,y)=(-y,x)']},
+    {folder: 'Geometry', rows: [
+      'U=(-3,-1)', 'V=(4,-1)', 'W=(1,4)', 'T=triangle(U,V,W)', 'M=midpoint(U,V)', 'segment(W,M)', 'K=circumcircle(U,V,W)', 'angle(U,W,V)', 'area(T)', 'reflect(T,line(U,V))', 'rotate(T,M,a)']},
+    {folder: 'Matrices', rows: [
+      'A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}', 'A^{-1}', 'det(A)', 'eig(A)', 'rref([[1,2,3],[4,5,6]])', 'lu([[2,1],[6,8]])', 'qr([[1,1],[1,0]])', 'svd([[3,0],[4,5]])', 'gramschmidt([1,1,0],[1,0,1])']},
+    {folder: 'Lists and statistics', rows: [
+      'L=[1...10]', 'L^{2}', 'mean(L^{2})', 'stats(L)', 'ttest(L,5)', 'boxplot([1,2,4,5,5,7,15])', 'histogram(\\sin([1...40]))', 'fft([0,1,0,-1])']},
+    {folder: 'Tables and regression', rows: [
+      {table: [{name: 'x_1', v: [0, 1, 2, 3, 4, 5, 6]}, {name: 'y_1', v: [1.1, 1.9, 3.2, 5.6, 8.8, 14.5, 23.9]}]},
+      {src: 'y_{1}\\sim c\\,e^{kx_{1}}', resid: true}, 'corr(x_{1},y_{1})']},
+    {folder: 'Probability', rows: ['X=normal(0,1)', 'P(-1<X<2)', 'Y=binomial(10,0.5)', 'P(Y=5)', 'invnorm(0.975,0,1)']},
+    {folder: 'Units', rows: ['70\\,\\mathrm{kg}\\cdot9.81\\,\\mathrm{m/s^{2}}', '60\\,\\mathrm{mph}\\to\\mathrm{km/h}', '5\\,\\mathrm{mi}\\to\\mathrm{km}']},
+    {folder: '3D', rows: [
+      'z=\\sin(x)\\cos(y)-3', 'x^{2}+y^{2}+\\left(z-1\\right)^{2}=2', {src: '(2\\cos u\\sin v,2\\sin u\\sin v,2\\cos v+1)', st: {o: 0.4}}, '(4\\cos t,4\\sin t,\\frac{t}{3})', 'J(x,y,z)=(-y,x,0.3z)']},
+    {folder: 'Complex functions', rows: ['w=\\frac{z^{3}-1}{z^{2}+1}']},
+    {folder: 'Differential equations', rows: ["y'=x-y", 'y(0)=1', "dsolve(h''+4h=0)", 'u_{t}=0.5u_{xx}', 'u(x,0)=3e^{-x^{2}}']},
+    {folder: 'Code', rows: [
+      {code: 'def F(n):\n    if n < 2:\n        return n\n    return F(n - 1) + F(n - 2)\n\nn_f = F(12)\n'}, 'F(10)', 'n_{f}+1', {code: CODE_SNIPS[1][1]}]}]},
   {name: 'Calculus', view: {cx: 0, cy: 0, scale: 50}, rows: [
     'f(x)=x^{2}\\sin(x)', '\\frac{d}{dx}f(x)', '\\int x^{2}e^{x}\\,dx', '\\int_{0}^{\\pi}f(x)\\,dx',
     '\\lim_{x\\to0}\\frac{1-\\cos(x)}{x^{2}}', '\\lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}', 'taylor(\\cos(x),x,0,8)', '\\frac{\\partial}{\\partial y}\\left(x^{2}y^{3}+\\sin(xy)\\right)', '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}']},
@@ -5971,19 +6021,23 @@ const EXAMPLES = [
     'E\\to\\mathrm{kcal}', '5\\,\\mathrm{mi}\\to\\mathrm{km}', '3\\,\\mathrm{m}+2\\,\\mathrm{s}']}
 ];
 function exampleToSheet(ex) {
-  const rows = ex.rows.map((x, i) => {
-    if (typeof x === 'string') return newRow(x, i);
-    if (x.hidden) { const r = newRow(x.hidden, i); r.hidden = true; return r; }
-    if (x.code) { const r = newRow(x.code, i); r.type = 'code'; return r; }
-    const r = newRow('', i); r.type = 'table'; r.cols = JSON.parse(JSON.stringify(x.table)); return r;
-  });
+  const rows = [], add = (x, fid) => {
+    const r = newRow(typeof x === 'string' ? x : x.hidden || x.code || x.src || '', rows.length); rows.push(r); if (fid) r.fid = fid;
+    if (typeof x === 'string') return;
+    if (x.hidden) r.hidden = true;
+    else if (x.code) r.type = 'code';
+    else if (x.table) { r.type = 'table'; r.cols = JSON.parse(JSON.stringify(x.table)); }
+    else if (x.folder) { Object.assign(r, {type: 'folder', name: x.folder, closed: !x.open, hidden: !x.show}); x.rows.forEach(y => add(y, r.id)); }
+    else { if (x.st) r.st = {...x.st}; if (x.resid) r.resid = true; }
+  };
+  ex.rows.forEach(x => add(x));
   return {id: 's' + Date.now().toString(36), name: ex.name, rows, view: {cx: 0, cy: 0, scale: 50, ...(ex.view || {}), mode: ex.mode || '2d'}, deg: false, created: Date.now()};
 }
 // a library preview is typeset like a line, so names such as taylor and solve come out upright
 const snipTex = src => { try { return fillCells(texSrc(src), FADED_ZERO); } catch { return src; } };
 function renderSnips() {
   const mine = store.list('snippets').sort((a, b) => a.name.localeCompare(b.name));
-  const item = (name, src, id, type) => `<div class="library-item" tabindex="0" data-src="${esc(src)}"${type ? ` data-type="${type}"` : ''}><span class="library-name">${esc(name)}</span>${type === 'code' ? `<pre class="library-preview">${esc(src.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 3).join('\n'))}</pre>` : `<span class="library-preview">${KS(snipTex(src))}</span>`}${id ? `<button class="square" data-del="${esc(id)}" aria-label="Delete from library">✕</button>` : ''}</div>`;
+  const item = (name, src, id, type) => `<div class="library-item" tabindex="0" data-src="${esc(src)}"${type ? ` data-type="${esc(type)}"` : ''}><span class="library-name">${esc(name)}</span>${type === 'code' ? `<pre class="library-preview">${esc(src.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 3).join('\n'))}</pre>` : `<span class="library-preview">${KS(snipTex(src))}</span>`}${id ? `<button class="square" data-del="${esc(id)}" aria-label="Delete from library">✕</button>` : ''}</div>`;
   $('#slist').innerHTML =
     '<h3>Yours</h3>' + (mine.length ? mine.map(s => item(s.name, s.src, s.id, s.type)).join('') : '<p class="mute small start library-empty">Save any line or code block to reuse it. Use Import to add a .mathpad.json package.</p>') +
     `<h3>Example sheets</h3><div class="library-sheets">${EXAMPLES.map((x, i) => `<button data-ex="${i}">${esc(x.name)}</button>`).join('')}</div>` +
@@ -6013,7 +6067,7 @@ $('#ssave').addEventListener('submit', e => {
   if (!r || !r.src.trim()) { toast('Click a line first'); return; }
   const name = $('#snipName').value.trim() || r.src.slice(0, 30);
   store.put('snippets', {id: 'n' + Date.now().toString(36), name, src: r.src, ...(r.type === 'code' ? {type: 'code'} : {})});
-  $('#snipName').value = ''; renderSnips(); toast('Saved to your library');
+  $('#snipName').value = ''; renderSnips(); toastSaved('Saved to your library');
 });
 
 // =================== modal ===================
@@ -8023,7 +8077,7 @@ async function importMathpadFile(file) {
     if ((d?.kind === 'package' && !goodRows(d.rows)) || (d?.kind === 'sheet' && !(goodRows(d.sheet?.rows) && (d.sheet.view == null || typeof d.sheet.view === 'object')))) { toast('That file is damaged, so nothing was changed'); return; }
     if (d.kind === 'sheet') d.sheet.rows.forEach(r => { r.src ??= ''; r.id = String(r.id ?? uid()); });
     if (d.kind === 'package') { d.rows.forEach(r => r.type === 'code' ? addCode(active, r.src) : addRow(active, r.src)); toast('Package added'); return; }
-    if (d.kind === 'sheet' && d.sheet?.rows) { saveIfDirty(); const s = d.sheet; s.id = 's' + Date.now().toString(36); s.name = (s.name || 'Imported') + ''; s.created = Date.now(); loadSheet(s); saveNow(); toast('Sheet imported'); return; }
+    if (d.kind === 'sheet' && d.sheet?.rows) { saveIfDirty(); const s = d.sheet; s.id = 's' + Date.now().toString(36); s.name = (s.name || 'Imported') + ''; s.created = Date.now(); loadSheet(s); saveNow(); toastSaved('Sheet imported'); return; }
     toast('That is not a Mathpad file');
   } catch { toast('That file could not be read'); }
 }
