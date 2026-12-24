@@ -396,6 +396,8 @@ pre.library-preview{font:0.78125rem/1.4 var(--mono);color:var(--mute);overflow:h
   .modal-box{max-height:92vh}
   .modal-body{padding:12px}
 }
+/* iPhones zoom the page in when a box with text under 16px is tapped */
+@media(pointer:coarse),(max-width:760px){input,textarea,select{font-size:max(16px,1rem)!important}}
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important}
   .keypad,.caret,.actions .icon-btn,#casChip[data-s=loading]{animation:none!important}
@@ -5809,6 +5811,7 @@ function acMark(i) { AC.i = i; AC.el.querySelectorAll('[role=option]').forEach((
 // keys while the list is open; returns true when the key was used
 function acKey(e) {
   if (!acOpen() || e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (AC.at.mf && AC.at.w !== acWord()) { acFromMF(AC.at.mf); if (!acOpen()) return false; } // keys came faster than the list was redrawn
   const n = AC.list.length;
   if (e.key === 'ArrowDown') acMark((AC.i + 1) % n);
   else if (e.key === 'ArrowUp') acMark((AC.i + n - (AC.i < 0 ? 0 : 1)) % n);
@@ -5837,10 +5840,11 @@ function acTrack(e, mf) {
   else if (e.key === 'Backspace') AC.typed.pop();
   else if (e.key !== 'Shift') AC.typed = [];
 }
+const acWord = () => AC.typed.map(s => s.c).join('');
 function acFromMF(mf) {
-  const w = AC.typed.map(s => s.c).join(''), m = w.length > 1 && acMatch(w);
+  const w = acWord(), m = w.length > 1 && acMatch(w);
   let b = null; try { b = mf.getElementInfo(mf.position)?.bounds; } catch {}
-  const r = mf.getBoundingClientRect(); acShow(m, {mf}, {left: (b?.left ?? r.left) - 20, top: r.top, bottom: r.bottom});
+  const r = mf.getBoundingClientRect(); acShow(m, {mf, w}, {left: (b?.left ?? r.left) - 20, top: r.top, bottom: r.bottom});
 }
 function acFromText(t) {
   const w = t.selectionStart === t.selectionEnd && t.value.slice(0, t.selectionStart).match(/\\?[a-zA-Z]{2,}$/)?.[0];
