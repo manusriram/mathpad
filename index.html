@@ -354,9 +354,9 @@ pre.library-preview{font:12.5px/1.4 var(--mono);color:var(--mute);overflow:hidde
 .help-box.multi{flex-direction:column;align-items:flex-start;gap:4px;padding:6px 12px}
 .help-box:hover{outline:2px solid var(--line)}
 .export-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-.export-item{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:start;padding:10px 12px;min-height:84px;gap:2px}
+.export-item{justify-content:flex-start;text-align:start;padding:10px 12px;min-height:48px}
 .export-note{display:flow-root;margin:14px 0}
-.export-item span{font-size:14px;color:var(--mute)}
+.export-note:empty{display:none}
 .export-item:disabled{opacity:.45;cursor:default}
 
 /* ---------- phones: the lines are a sheet that slides over the graph ---------- */
@@ -5582,17 +5582,17 @@ addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey &
 // ---- export ----
 function openExport() {
   const anim = !!animSource();
-  const item = (k, t, d, off) => `<button class="export-item" data-x="${k}"${off ? ' disabled' : ''}><b>${t}</b><span>${d}</span></button>`;
-  const vname = gview === '3d' ? '3D view' : gview === 'c' ? 'complex view' : 'graph';
+  const item = (k, t, needs) => `<button class="export-item" data-x="${k}"${needs ? ` disabled title="${needs}"` : ''}><b>${t}</b></button>`;
+  const still = anim ? '' : 'Needs a slider, a running code block or a PDE';
   openModal('Export', `<div class="export-grid">
-    ${item('tex', 'LaTeX document', 'The sheet as an align* block with results' + (plots.length ? ', and the graph as pgfplots' : '') + '.')}
-    ${item('tikz', 'TikZ / pgfplots', 'The 2D graph as sampled pgfplots coordinates.', !plots.length)}
-    ${item('svg', 'SVG image', gview === '3d' ? 'The 3D view with sharp labels. The surfaces are a picture inside it.' : `The ${vname} as a vector image.`)}
-    ${item('png', 'PNG image', `The ${vname} as it looks now.`)}
-    ${item('gif', 'Animated GIF', anim ? 'Records ' + esc(animSource().label) + '.' : 'Needs a slider, a running code block or a PDE.', !anim)}
-    ${item('video', 'Video', anim ? 'A 4 second MP4 or WebM recording.' : 'Needs a slider, a running code block or a PDE.', !anim)}
-    ${item('html', 'Interactive page', 'A standalone HTML file with this sheet, to embed or share.')}
-    ${item('sheet', 'Mathpad file', 'A .mathpad.json copy of this sheet that you can import later.')}
+    ${item('tex', KS('\\LaTeX') + ' document')}
+    ${item('tikz', '<code>TikZ</code> / <code>pgfplots</code>', plots.length ? '' : 'Needs something on the 2D graph')}
+    ${item('svg', 'SVG image')}
+    ${item('png', 'PNG image')}
+    ${item('gif', 'GIF', still)}
+    ${item('video', 'Video (MP4 or WebM)', still)}
+    ${item('html', 'Interactive HTML')}
+    ${item('sheet', '<code>.mathpad.json</code> file')}
   </div><p class="mute small start export-note" id="xnote"></p>`);
   useCap('downloads').then(d => { if (!d && window.claude && !window.MATHPAD_EMBED) { $('#xnote') && ($('#xnote').textContent = 'Saving files is not available here. You can still copy the LaTeX.'); } });
   $('#mbody').onclick = e => { const b = e.target.closest('[data-x]'); if (b && !b.disabled) runExport(b.dataset.x); };
