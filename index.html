@@ -6,25 +6,26 @@
 <title>Mathpad</title>
 <meta name="claude:search" content="A LaTeX scratchpad calculator with a live graph beside it: type math visually, as in Desmos, as LaTeX, or as a plain-English sentence. Exact algebra with worked steps from SymPy (solve, factor, integrals, limits, series, differential equations), matrices, statistics, probability, regression, units, geometry on draggable points and Python-like code blocks. 2D, polar, 3D (including implicit surfaces) and complex graphs, vector and slope fields, heat and wave equations, with LaTeX, TikZ, SVG, GIF and video export. Like Desmos, GeoGebra and a computer algebra system.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+<script>try { if (localStorage.getItem('mathpad:reversed') === 'true') document.documentElement.classList.add('reversed'); } catch {}</script>
 <style>
 /* ---------- tokens ---------- */
 :root{
-  color-scheme:light dark;
-  --bg:light-dark(#ffffff,#141517);
-  --ink:light-dark(#111111,#ededeb);
-  --mute:light-dark(#62656b,#a0a3a9);
-  --line:light-dark(#e1e1de,#2c2e33);
-  --plane:light-dark(#d8d8d4,#26282c);
-  --soft:light-dark(#f3f3f1,#1b1c20);
-  --bar-from:light-dark(#f7f7f6,#24262a);
-  --bar-to:light-dark(#e9e9e7,#1d1f22);
-  --bar-ink:light-dark(#2b2b2b,#d9d9d6);
+  color-scheme:light;
+  --bg:#ffffff;
+  --ink:#111111;
+  --mute:#62656b;
+  --line:#e1e1de;
+  --plane:#d8d8d4;
+  --soft:#f3f3f1;
+  --bar-from:#f7f7f6;
+  --bar-to:#e9e9e7;
+  --bar-ink:#2b2b2b;
   --hi:#ffe600;
-  --bad:light-dark(#c42b2b,#ff7a7a);
+  --bad:#c42b2b;
   /* read by the graph code */
-  --grid1:light-dark(#efefed,#202226);
-  --grid2:light-dark(#d9d9d6,#33363c);
-  --axis:light-dark(#222222,#cfd0d2);
+  --grid1:#efefed;
+  --grid2:#d9d9d6;
+  --axis:#222222;
   --radius-sm:6px;
   --radius:8px;
   --radius-btn:9px;
@@ -35,8 +36,8 @@
   --font:'Helvetica Neue',Helvetica,Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* Reverse contrast: every color on the page turned around, pictures and curves too, but not on paper */
+@media not print{:root.reversed{filter:invert(1);background:#fff}}
 
 /* ---------- base ---------- */
 *{box-sizing:border-box;min-width:0}
@@ -270,18 +271,39 @@ div.steps{padding-left:10px}
 .view-tabs button{border:0;border-radius:0;min-height:38px;padding:4px 14px;position:relative;font-weight:600}
 .view-tabs button+button{border-left:1px solid var(--line)}
 .view-tabs button.has:not(.on)::after{content:'';position:absolute;top:6px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--hi);border:1px solid var(--ink)}
-#gridSel{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 8px;box-shadow:var(--shadow-float)}
+.grid-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.graph-pop #gridBtn{min-height:36px;padding:4px 12px;gap:8px;font-weight:600}
+#gridBtn svg{width:14px;height:14px}
+#gridMenu{position:fixed;right:auto;bottom:auto;width:170px;min-width:0;z-index:41}
+#gridMenu button{min-height:38px}
 #expandBtn{position:absolute;left:10px;top:10px;z-index:6;background:var(--bg);border:1px solid var(--line);box-shadow:var(--shadow-float)}
 .zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .zoom button{width:44px;height:44px;padding:0;font-size:1.25rem;box-shadow:var(--shadow-float)}
 .zoom .fit{font-size:0.9375rem;font-weight:600;width:max(44px,2.75rem);justify-self:end}
 .zoom button[aria-expanded=true]{background:var(--soft);border-color:var(--mute)}
-.graph-pop{position:absolute;right:64px;top:12px;width:292px;max-width:calc(100% - 76px);max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;display:grid;gap:10px;font-size:0.875rem}
+.graph-pop{position:absolute;right:64px;top:12px;width:336px;max-width:calc(100% - 76px);max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;display:grid;gap:10px;font-size:0.875rem}
 .graph-pop h2{font-size:0.9375rem}
 .graph-pop input:not([type=checkbox]){width:100%;min-height:36px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:4px 8px;background:var(--bg)}
 .range{display:flex;align-items:center;gap:8px}
 .range span{flex:none}
+.axis-set{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px 14px;align-items:center;padding-bottom:8px}
+.axis-set .range{gap:4px}
+.axis-set :is(.range,.step){height:46px}
+.graph-pop .axis-set :is(.range,.step) :is(input,math-field){height:46px;min-height:0}
+.graph-pop math-field.gbox{font-size:1.0625rem;background:none;padding:2px 4px;min-height:34px;min-width:0}
+.graph-pop .axis-set .range :is(input,math-field),.graph-pop .step :is(input,math-field){flex:1 1 0;width:0;min-width:0;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px 2px;background:none;color:var(--ink);font-family:KaTeX_Main,"Times New Roman",serif;font-size:1.0625rem;text-align:center}
+.graph-pop :is(.range,.step) math-field::part(content){justify-content:center}
+.graph-pop .axis-set :is(.range,.step) :is(input,math-field):is(:focus,:focus-within){outline:0;border-bottom-color:var(--ink);box-shadow:0 1px 0 var(--ink)}
+.graph-pop .notch math-field{--text-font-family:KaTeX_Main,"Times New Roman",serif;border:1px solid var(--line);border-radius:var(--radius-sm);height:38px;min-height:0;padding:2px 8px}
+.step{display:flex;align-items:center;gap:6px;color:var(--mute)}
+.arrow-row{display:flex;align-items:center;gap:8px;min-height:32px}
+.graph-pop .arrow-row button{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.graph-pop .arrow-row button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.arrow-row .kinds:not([hidden]){display:flex;gap:6px;margin-left:4px}
+.notch{position:relative;min-width:0}
+.notch span{position:absolute;left:7px;top:-0.6em;z-index:1;padding:0 4px;background:var(--bg);color:var(--mute);font-size:0.75rem;line-height:1.2}
 .check,.color-pop label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.check:has(:disabled){color:var(--mute);opacity:.6;cursor:default}
 input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
 .tip,#cread{position:absolute;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);font-size:0.875rem;box-shadow:var(--shadow-float)}
 .tip{pointer-events:none;padding:3px 8px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px))}
@@ -391,7 +413,6 @@ pre.library-preview{font:0.78125rem/1.4 var(--mono);color:var(--mute);overflow:h
   .tools .square{width:38px}
   .view-bar{left:8px;top:8px;right:60px}
   .view-tabs button{padding:4px 10px;min-height:36px}
-  #gridSel{min-height:36px}
   .export-grid{grid-template-columns:1fr 1fr}
   .modal-box{max-height:92vh}
   .modal-body{padding:12px}
@@ -439,7 +460,6 @@ pre.library-preview{font:0.78125rem/1.4 var(--mono);color:var(--mute);overflow:h
     <canvas id="cvc" role="img" aria-label="Complex view" hidden></canvas>
     <div class="view-bar">
       <div class="view-tabs" role="tablist" aria-label="View"><button role="tab" data-v="2d" class="on">2D</button><button role="tab" data-v="3d">3D</button><button role="tab" data-v="c" title="Complex plane" aria-label="Complex plane">ℂ</button></div>
-      <select id="gridSel" aria-label="Grid"><option value="cart">Cartesian</option><option value="polar">Polar</option><option value="logx">Log x</option><option value="logy">Log y</option><option value="loglog">Log–log</option></select>
     </div>
     <output id="cread"></output>
     <button class="bar-btn" id="expandBtn" aria-label="Show the lines" title="Show the lines" hidden><svg class="icon chevrons" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6 6 6-6 6M6 6l6 6-6 6"/></svg></button>
@@ -475,7 +495,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const lsGet = (k, d) => { try { const v = localStorage.getItem('mathpad:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem('mathpad:' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const katexOK = () => typeof katex !== 'undefined';
-const ERR_COLOR = 'light-dark(#cc0000,#ff7a7a)';
+const ERR_COLOR = '#cc0000';
 const K = (tex, el, display) => { if (!katexOK()) { el.textContent = tex; return; } try { katex.render(tex, el, {throwOnError: false, errorColor: ERR_COLOR, displayMode: !!display, strict: 'ignore', trust: false}); } catch { el.textContent = tex; } };
 const KS = tex => { if (!katexOK()) return esc(tex); try { return katex.renderToString(tex, {throwOnError: false, errorColor: ERR_COLOR, strict: 'ignore'}); } catch { return esc(tex); } };
 
@@ -3205,7 +3225,6 @@ function loadSheet(sh) {
   active = null; selected = null; picked.clear(); hist = []; fut = []; tfAnim.id = null; lastGood.clear();
   $('#sheetBtn').textContent = sheet.name || 'Untitled';
   if ($('#keypad').children.length) renderKeypad();
-  $('#gridSel').value = sheet.view.grid || 'cart';
   autoTab = '';
   renderRows(); setView(sheet.view.mode || '2d'); evaluate();
   lastSnap = snap(); savedRows = store.get('sheets', sheet.id)?.rows || null;
@@ -3238,7 +3257,9 @@ function cleanSheet(s) {
     if (!isObj(s.view)) delete s.view;
     else {
       const v = s.view; dropBad(v, ['cx', 'cy', 'pdeA', 'pdeB'], isNum); dropBad(v, ['scale', 'asp'], x => isNum(x) && x > 0); dropBad(v, ['xl', 'yl'], x => typeof x === 'string');
-      dropBad(v, ['grid'], x => [...$('#gridSel').options].some(o => o.value === x)); dropBad(v, ['mode'], x => ['2d', '3d', 'c'].includes(x));
+      dropBad(v, ['grid'], x => typeof x === 'string' && Object.hasOwn(GRIDS, x)); dropBad(v, ['arrows'], x => x === 'all' || x === 'pos'); dropBad(v, ['mode'], x => ['2d', '3d', 'c'].includes(x));
+      for (const a of ['x', 'y']) { if (v[a + 'pi'] === true) v[a + 'st'] ??= '\\pi'; delete v[a + 'pi']; } // sheets from before steps could be typed
+      dropBad(v, ['xst', 'yst'], x => typeof x === 'string' && x.length <= 200 && !!stepOf(x));
       v.cx ??= 0; v.cy ??= 0; v.scale ??= 50;
     }
   }
@@ -6146,8 +6167,8 @@ const HELP = [
     ['2D', [{t: 'y=\\sin(x)', c: 'equation'}, {t: 'y<x^{2}', c: 'inequality'}, {t: 'x^{2}+y^{2}=4', c: 'implicit curve'}, {t: 'P=(1,2)', c: 'point you can drag'}, {t: '(\\cos t,\\sin t)', c: 'parametric'}, {t: 'r=\\cos(3\\theta)', c: 'polar'}], ''],
     ['Drag points', [{t: ['a=1', 'b=2', 'P=(a,b)'], c: 'moves both sliders'}, {t: 'Q=(3,1)', c: 'rewrites its own numbers'}], 'Drag a point with a pale ring around it. Its coordinates have to be sliders or plain numbers.'],
     ['Colors, styles and labels', [], 'The gear above the lines turns on colors mode. Then click a dot to choose a color, a solid, dashed or dotted line, its thickness and opacity, and a label on the graph.'],
-    ['Range and axes', [], 'Fit shows everything on the sheet. The wrench sets exact ranges, axis names and ticks in multiples of $\\pi$, hides the grid or axes, and unlocks the aspect ratio. TikZ and SVG exports follow these settings.'],
-    ['Grids', [], 'Choose cartesian, polar or log axes from the menu above the graph.'],
+    ['Range and axes', [], 'Fit shows everything on the sheet. The wrench sets the range, label and step of each axis (the step is the distance between its numbers, such as $0.5$ or $\\pi/4$), hides an axis, the grid or only its minor lines, puts arrows on the ends of the axes, reverses the contrast of the whole page, and unlocks the aspect ratio. TikZ and SVG exports follow these settings.'],
+    ['Grids', [], 'Choose Cartesian, polar or log axes from the menu next to Grid, in the graph settings (the wrench).'],
     ['3D', [{t: 'z=x^{2}-y^{2}', c: 'surface'}, {t: '(2\\cos u\\sin v,2\\sin u\\sin v,2\\cos v)', c: 'parametric surface in $u$, $v$'}, {t: '(2\\cos t,2\\sin t,\\frac{t}{3})', c: 'curve in $t$'}, {t: 'r=2+\\frac{1}{2}\\cos(3\\theta+z)', c: 'cylindrical, $r(\\theta, z)$'}, {t: '\\rho=2+\\frac{1}{2}\\cos(4\\theta)', c: 'spherical, $\\rho(\\theta, \\phi)$'}, {t: 'F(x,y,z)=(-y,x,0.3z)', c: 'vector field'}], 'Drag to turn it, scroll or pinch to zoom, or use the arrow keys.'],
     ['3D surfaces from an equation', [{t: 'x^{2}+y^{2}+z^{2}=4', c: 'sphere'}, {t: '\\left(\\sqrt{x^{2}+y^{2}}-3\\right)^{2}+z^{2}=1', c: 'torus'}, {t: 'x^{2}+y^{2}-z^{2}=1', c: 'hyperboloid'}], 'Any equation in $x$, $y$ and $z$ works. To see through a surface, lower its opacity in colors mode.'],
     ['Complex', ['w=z^{3}-1'], 'Color and brightness are the angle and size of $w$, respectively. Zeros are where all colors meet.'],
@@ -6211,13 +6232,13 @@ $('#helpBtn').onclick = () => openHelp();
 
 // =================== command palette ===================
 const menuDo = m => { renderMenu(); $('#sheetMenu').hidden = m !== 'rename'; $('#sheetMenu').querySelector(`[data-m="${m}"]`).click(); };
-const setGrid = v => { setView('2d'); $('#gridSel').value = v; $('#gridSel').dispatchEvent(new Event('change', {bubbles: true})); };
+const setGrid = k => { setView('2d'); gridType(k); };
 const ACTIONS = [
   ['New sheet', () => menuDo('new')], ['Duplicate this sheet', () => menuDo('dupe')], ['Rename this sheet', () => menuDo('rename')],
   ['Clear this sheet', () => clearSheet()], ['Add a line', () => addRow(active)], ['Add a code block', () => addCode(active)], ['Add a table', () => addTable(active)], ['Add a folder', () => addFolder(active)],
   ['Select all lines', () => { sheet.rows.forEach(r => picked.add(r.id)); showPicks(); }], ['Version history: restore an earlier version', () => openVersions()],
   ['Undo', () => $('#undoBtn').click()], ['Redo', () => $('#redoBtn').click()],
-  ['Zoom to fit', () => fitView()], ['Reset the view', () => $('#zhome').click()], ['Graph settings: ranges, labels, grid, axes', () => openGPop()],
+  ['Zoom to fit', () => fitView()], ['Reset the view', () => $('#zhome').click()], ['Graph settings: ranges, labels, steps, grid, axes, arrows', () => openGPop()], ['Reverse contrast', () => setReversed(!isReversed())],
   ['Line colors and styles', () => { if (!$('#lines').classList.contains('colors')) $('#colorsBtn').click(); }],
   ['Show the 2D graph', () => setView('2d')], ['Show the 3D view', () => setView('3d')], ['Show the complex plane', () => setView('c')],
   ['Cartesian grid', () => setGrid('cart')], ['Polar grid', () => setGrid('polar')], ['Log scale on x', () => setGrid('logx')], ['Log scale on y', () => setGrid('logy')], ['Log scale on both axes', () => setGrid('loglog')],
@@ -6436,23 +6457,61 @@ function atHome() {
 function updHome() { if (!sheet) return; if (typeof syncGPop === 'function') syncGPop(); const b = $('#zhome'); if (!b) return; const h = atHome(); if (b.hidden !== h) { if (h && document.activeElement === b) $('#zin').focus(); b.hidden = h; } }
 function colorOf(v) { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }
 let PAL = null;
-// black is the color of the text, so that it can be seen in dark mode too
+// black is the color of the text
 const INK = '#111111', seen = c => c === INK ? 'var(--ink)' : c;
 let inkNow = INK;
 const inked = c => c === INK ? inkNow : c;
 function inkPlots() { for (const pl of [...plots, ...plots3, ...cplots]) { if (pl.color === INK) pl.ink = true; if (pl.ink) pl.color = inkNow; } }
 const readPal = () => { palOf(); inkNow = '#' + (PAL.ink.match(/\d+/g) || [17, 17, 17]).slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join(''); return PAL; };
 const palOf = () => PAL = {bg: colorOf('--bg'), g1: colorOf('--grid1'), g2: colorOf('--grid2'), axis: colorOf('--axis'), ink: colorOf('--ink'), mute: colorOf('--mute')};
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readPal(); draw(); draw3?.(); drawC?.(); });
-new MutationObserver(() => { readPal(); draw(); draw3?.(); drawC?.(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+// the choice belongs to the browser, not to a sheet; the script at the top of the page puts it back before anything is drawn
+function setReversed(on) { document.documentElement.classList.toggle('reversed', on); lsSet('reversed', on); const c = gpop?.querySelector('[name=reversed]'); if (c) c.checked = on; }
+const isReversed = () => document.documentElement.classList.contains('reversed');
 function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 const fmtTick = v => { const a = Math.abs(v); if (a >= 1e6 || (a < 1e-4 && a > 0)) return v.toExponential(1).replace('e+', 'e'); return String(+v.toPrecision(10)); };
 // log axes: how many decades apart grid lines / labels sit so they stay at least minPx apart; labels as 10^k
-// ticks at multiples of pi: the step as a multiple of pi, and labels such as 3π/2
-const PI_STEPS = [1 / 12, 1 / 6, 1 / 4, 1 / 2, 1, 2, 4, 6, 10];
-const piStep = raw => PI_STEPS.find(s => s * Math.PI >= raw) || niceStep(raw / Math.PI);
-const piFrac = v => { const k = v / Math.PI; for (const d of [1, 2, 3, 4, 6, 12]) { const n = Math.round(k * d); if (Math.abs(k * d - n) < 1e-6) return [n, d]; } return null; };
-const piTick = v => { const f = piFrac(v); return f ? `${f[0] < 0 ? '-' : ''}${Math.abs(f[0]) === 1 ? '' : Math.abs(f[0])}π${f[1] === 1 ? '' : '/' + f[1]}` : fmtTick(v); };
+// ---- steps between ticks ----
+// a step someone typed (such as 0.5, pi/4 or 1/3): its size s and, where it is one, the fraction n/d it stands for (of π when pi is set), so that ticks can be labeled exactly
+const stepCache = new Map(), gcdOf = (a, b) => b ? gcdOf(b, a % b) : a, primesOf = n => { let s = ''; for (let p = 2; n > 1; p++) while (n % p === 0) { s += p; n /= p; } return s; };
+function stepOf(text) {
+  text = String(text ?? '').trim(); if (!text) return null; if (stepCache.has(text)) return stepCache.get(text);
+  const s = readNum(text), pi = /π|pi/.test(text), v = pi ? s / Math.PI : s; let out = null;
+  if (s > 0 && isFinite(s)) {
+    out = {s, pi, n: 0, d: 1, plain: /^[\d.]+(e[-+]?\d+)?$/i.test(text)};
+    for (let d = 1; d <= 360; d++) { const n = Math.round(v * d); if (n > 0 && Math.abs(v * d - n) < 1e-9 * n) { out.n = n; out.d = d; break; } }
+    if (!out.n) out.pi = false;
+  }
+  if (stepCache.size > 200) stepCache.clear(); stepCache.set(text, out); return out;
+}
+// how one axis is marked: the distance between numbers, the distance between thin lines, and the label of the k-th number
+function axisStep(g, ax) {
+  const vw = view(), x = ax === 'x', px = x ? vw.scale : YS(), len = x ? W : H, mid = x ? vw.cx : vw.cy, own = stepOf(vw[ax + 'st']);
+  const auto = () => { const step = niceStep(110 / px); return {step, minor: step / (+(step / 10 ** Math.floor(Math.log10(step))).toFixed(0) === 2 ? 4 : 5), label: k => fmtTick(k * step)}; };
+  if (!own) return auto();
+  const {s, n, pi} = own; let d = own.d, q = 1;
+  // zoomed in so far that no multiple would show: halves of a π step, else the automatic steps
+  if (s * px > len) { if (!pi) return auto(); while (s / q * px > len / 2) q *= 2; if (d * q > 64) return auto(); d *= q; }
+  const u = s / q, exact = n && (pi || !/^[25]*$/.test(primesOf(d))), dec = Math.min(100, Math.max(0, 3 - Math.floor(Math.log10(u))));
+  const frac = k => { const c = gcdOf(Math.abs(k * n), d); return [k * n / c, d / c]; };
+  const text = k => {
+    if (exact) { const [a, b] = frac(k), m = Math.abs(a); return `${a < 0 ? '-' : ''}${pi && m === 1 ? '' : m}${pi ? 'π' : ''}${b === 1 ? '' : '/' + b}`; }
+    const v = +(k * u).toPrecision(10), a = Math.abs(v); if (!n && !own.plain) return fmtTick(+v.toFixed(dec));
+    return a >= 1e6 || (a < 1e-4 && a > 0) ? v.toExponential().replace('e+', 'e') : String(v);
+  };
+  const tex = k => { const [a, b] = frac(k), m = Math.abs(a), t = `${pi && m === 1 ? '' : m}${pi ? '\\pi' : ''}`; return `${a < 0 ? '-' : ''}${b === 1 ? t : `\\frac{${t}}{${b}}`}`; };
+  // too close together to read: only every 2nd, 3rd, … one, going by simpler fractions first (π/12, π/6, π/4)
+  const fits = m => {
+    const gap = m * u * px, half = len / 2 / px; if (gap < (x ? 28 : 25)) return false; if (!x) return true;
+    for (let k = Math.ceil((mid - half) / u / m); k * m * u <= mid + half; k++) if (mathWidth(g, text(k * m), 13) + 12 > gap) return false;
+    return true;
+  };
+  let m = 0; for (let c = 1; c <= d && !m; c++) if (d % c === 0 && fits(c)) m = c;
+  for (let r = Math.max(1.5, 22 / (d * u * px)), i = 0; !m; r *= 1.5, i++) { const c = d * niceStep(r); if (fits(c) || i > 30) m = c; }
+  const step = m * u, gap = step * px, lead = +(step / 10 ** Math.floor(Math.log10(step))).toPrecision(6), parts = exact ? 2 : {1: 5, 1.5: 3, 2: 4, 2.5: 5, 3: 3, 4: 4, 5: 5, 6: 3, 7.5: 3, 8: 4, 9: 3}[lead] || 2;
+  const minor = m > 1 ? (u * px >= 14 ? u : step) : gap / parts >= 14 ? step / parts : gap >= 28 ? step / 2 : step;
+  return {step, minor, own: true, label: k => text(k * m), tex: exact ? k => tex(k * m) : null};
+}
+const axisOff = (v, ax) => !!(v.noaxes || v['no' + ax]);
 // a circle of radius r (in x pixels) that becomes an ellipse when the axes have different scales
 function circle(g, x, y, r) {
   const k = view().asp || 1; if (near(k, 1)) { g.arc(x, y, r, 0, 7); return; }
@@ -6504,46 +6563,52 @@ function paint(g, W, H) {
   g.fillStyle = PAL.bg; g.fillRect(0, 0, W, H);
   const mode = view().grid || 'cart';
   const vw = view(), ys = YS();
-  const minorOf = st => { const lead = +(st / 10 ** Math.floor(Math.log10(st))).toFixed(0); return st / (lead === 2 ? 4 : 5); };
-  const piX = vw.xpi && piStep(110 / vw.scale), piY = vw.ypi && piStep(110 / ys);
-  const step = piX ? piX * Math.PI : niceStep(110 / vw.scale), minor = piX ? step / 2 : minorOf(step);
-  const stepY = piY ? piY * Math.PI : niceStep(110 / ys), minorY = piY ? stepY / 2 : minorOf(stepY);
-  const tickX = vw.xpi ? piTick : fmtTick, tickY = vw.ypi ? piTick : fmtTick;
+  const {step, minor, label: tickX} = axisStep(g, 'x'), {step: stepY, minor: minorY, label: tickY} = axisStep(g, 'y'), offX = axisOff(vw, 'x'), offY = axisOff(vw, 'y');
   const u0x = vw.cx - W / 2 / vw.scale, u1x = vw.cx + W / 2 / vw.scale, u0y = vw.cy - H / 2 / ys, u1y = vw.cy + H / 2 / ys;
   const vline = (p, col) => { g.strokeStyle = col; g.beginPath(); g.moveTo(Math.round(p) + .5, 0); g.lineTo(Math.round(p) + .5, H); g.stroke(); };
   const hline = (p, col) => { g.strokeStyle = col; g.beginPath(); g.moveTo(0, Math.round(p) + .5); g.lineTo(W, Math.round(p) + .5); g.stroke(); };
   g.lineWidth = 1;
   // grid lines in transformed units u (log10 for log axes)
   const axisLines = (u0, u1, isLog, toPx, line, step, minor) => {
-    if (isLog) { const ks = decStep(14), sub = view().scale >= 40; for (let k = Math.floor(u0 / ks) * ks; k <= u1; k += ks) { if (sub) for (let m = 2; m <= 9; m++) line(toPx(k + Math.log10(m)), PAL.g1); line(toPx(k), PAL.g2); } }
-    else { for (let x = Math.ceil(u0 / minor) * minor; x <= u1; x += minor) line(toPx(x), PAL.g1); for (let x = Math.ceil(u0 / step) * step; x <= u1; x += step) line(toPx(x), PAL.g2); }
+    if (isLog) { const ks = decStep(14), sub = !vw.nominor && view().scale >= 40; for (let k = Math.floor(u0 / ks) * ks; k <= u1; k += ks) { if (sub) for (let m = 2; m <= 9; m++) line(toPx(k + Math.log10(m)), PAL.g1); line(toPx(k), PAL.g2); } }
+    else { if (!vw.nominor) for (let k = Math.ceil(u0 / minor); k * minor <= u1; k++) line(toPx(k * minor), PAL.g1); for (let k = Math.ceil(u0 / step); k * step <= u1; k++) line(toPx(k * step), PAL.g2); }
   };
   const ux2px = u => W / 2 + (u - view().cx) * view().scale, uy2px = u => H / 2 - (u - view().cy) * ys;
   if (vw.nogrid) { /* no grid */ }
   else if (mode === 'polar') {
     const ox = X(0), oy = Y(0), rmax = Math.hypot(Math.max(Math.abs(u0x), Math.abs(u1x)), Math.max(Math.abs(u0y), Math.abs(u1y)));
-    for (let r = minor; r <= rmax; r += minor) { g.strokeStyle = Math.abs(r / step - Math.round(r / step)) < 1e-9 ? PAL.g2 : PAL.g1; g.beginPath(); circle(g, ox, oy, r * vw.scale); g.stroke(); }
+    const rmin = Math.hypot(Math.max(0, u0x, -u1x), Math.max(0, u0y, -u1y)), d = vw.nominor ? step : minor;
+    for (let k = Math.max(1, Math.floor(rmin / d)), r = k * d; r <= rmax; r = ++k * d) { g.strokeStyle = Math.abs(r / step - Math.round(r / step)) < 1e-9 ? PAL.g2 : PAL.g1; g.beginPath(); circle(g, ox, oy, r * vw.scale); g.stroke(); }
     g.strokeStyle = PAL.g1; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(a) * rmax * view().scale * 1.5, oy - Math.sin(a) * rmax * ys * 1.5); g.stroke(); }
   } else {
     axisLines(u0x, u1x, LXm(), ux2px, vline, step, minor); axisLines(u0y, u1y, LYm(), uy2px, hline, stepY, minorY);
   }
   const ax = LXm() ? -1 : Math.round(X(0)) + .5, ay = LYm() ? H + 1 : Math.round(Y(0)) + .5;
-  if (!vw.noaxes) {
-  g.strokeStyle = PAL.axis; g.lineWidth = 1.5; g.beginPath(); if (!LYm()) { g.moveTo(0, ay); g.lineTo(W, ay); } if (!LXm()) { g.moveTo(ax, 0); g.lineTo(ax, H); } g.stroke();
+  if (!offX || !offY) {
+  g.strokeStyle = PAL.axis; g.lineWidth = 1.5; g.beginPath(); if (!LYm() && !offX) { g.moveTo(0, ay); g.lineTo(W, ay); } if (!LXm() && !offY) { g.moveTo(ax, 0); g.lineTo(ax, H); } g.stroke();
+  // arrowheads where the axes leave the graph: on all ends, or only on the positive ones
+  if (vw.arrows) {
+    const head = (x, y, dx, dy) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x - 11 * dx - 5 * dy, y - 11 * dy - 5 * dx); g.lineTo(x - 11 * dx + 5 * dy, y - 11 * dy + 5 * dx); g.closePath(); g.fill(); }, all = vw.arrows === 'all';
+    g.fillStyle = PAL.axis;
+    if (!LYm() && !offX && ay > 0 && ay < H) { head(W - 1, ay, 1, 0); if (all) head(1, ay, -1, 0); }
+    if (!LXm() && !offY && ax > 0 && ax < W) { head(ax, 1, 0, -1); if (all) head(ax, H - 1, 0, 1); }
+  }
   g.fillStyle = PAL.mute;
   const label = (t, px, py, alignX, alignY) => { const w = mathWidth(g, t, 13); g.fillStyle = PAL.bg; g.fillRect(alignX === 'center' ? px - w / 2 - 2 : px - w - 2, alignY === 'top' ? py - 1 : py - 8, w + 4, alignY === 'top' ? 16 : 16); g.fillStyle = PAL.mute; drawMath(g, t, px, py, alignX, alignY, 13); };
   const ly = Math.min(Math.max(ay + 5, 4), H - 18), lx = Math.min(Math.max(ax - 6, 40), W - 6);
   if (!vw.nonum) {
-  if (LXm()) { const ks = decStep(64); for (let k = Math.ceil(u0x / ks) * ks; k <= u1x; k += ks) { const px = ux2px(k); if (LYm() && px < 56) continue; label(decTick(k), px, H - 18, 'center', 'top'); } }
-  else for (let x = Math.ceil(u0x / step) * step; x <= u1x; x += step) { if (Math.abs(x) < step / 2) continue; label(tickX(x), ux2px(x), ly, 'center', 'top'); }
-  if (LYm()) { const ks = decStep(30); for (let k = Math.ceil(u0y / ks) * ks; k <= u1y; k += ks) { const py = uy2px(k); if (py < 10 || (LXm() && py > H - 26)) continue; label(decTick(k), Math.max(40, lx), py, 'right', 'middle'); } }
-  else for (let y = Math.ceil(u0y / stepY) * stepY; y <= u1y; y += stepY) { if (Math.abs(y) < stepY / 2) continue; label(tickY(y), lx, uy2px(y), 'right', 'middle'); }
+  if (offX) { /* no numbers on x */ }
+  else if (LXm()) { const ks = decStep(64); for (let k = Math.ceil(u0x / ks) * ks; k <= u1x; k += ks) { const px = ux2px(k); if (LYm() && px < 56) continue; label(decTick(k), px, H - 18, 'center', 'top'); } }
+  else for (let k = Math.ceil(u0x / step); k * step <= u1x; k++) if (k) label(tickX(k), ux2px(k * step), ly, 'center', 'top');
+  if (offY) { /* no numbers on y */ }
+  else if (LYm()) { const ks = decStep(30); for (let k = Math.ceil(u0y / ks) * ks; k <= u1y; k += ks) { const py = uy2px(k); if (py < 10 || (LXm() && py > H - 26)) continue; label(decTick(k), Math.max(40, lx), py, 'right', 'middle'); } }
+  else for (let k = Math.ceil(u0y / stepY); k * stepY <= u1y; k++) if (k) label(tickY(k), lx, uy2px(k * stepY), 'right', 'middle');
   if (!LXm() && !LYm() && ax > 0 && ax < W && ay > 0 && ay < H) { g.fillStyle = PAL.mute; drawMath(g, '0', ax - 5, ay + 5, 'right', 'top', 13); }
   }
   // axis names
   g.fillStyle = PAL.mute;
-  if (!LYm() && ay > 0 && ay < H && mode !== 'polar') axisName(g, vw.xl || 'x', W - 10, ay - 8, 'right', 'alphabetic');
-  if (!LXm() && ax > 0 && ax < W && mode !== 'polar') axisName(g, vw.yl || 'y', ax + 9, 62, 'left', 'top');
+  if (!offX && !LYm() && ay > 0 && ay < H && mode !== 'polar') axisName(g, vw.xl || 'x', W - 10, ay - 8, 'right', 'alphabetic');
+  if (!offY && !LXm() && ax > 0 && ax < W && mode !== 'polar') axisName(g, vw.yl || 'y', ax + 9, 62, 'left', 'top');
   }
   // points go on top of the shapes built on them
   for (const pl of plots.some(p => p.kind === 'geo') ? [...plots.filter(p => p.kind !== 'point'), ...plots.filter(p => p.kind === 'point')] : plots) { if (pl.hidden) continue; try { drawPlot(g, pl, W, H); } catch (e) { /* skip */ } g.globalAlpha = 1; g.setLineDash([]); }
@@ -7175,9 +7240,72 @@ $('#zfit').onclick = fitView;
 
 // =================== graph settings (the wrench) ===================
 let gpop = null;
-const closeGPop = () => { if (!gpop) return; gpop.remove(); gpop = null; $('#zset').setAttribute('aria-expanded', 'false'); };
+const closeGPop = () => { if (!gpop) return; const f = document.activeElement; if (f?.tagName === 'MATH-FIELD' && gpop.contains(f)) gpop.onchange({target: f}); gpop.remove(); gpop = null; $('#zset').setAttribute('aria-expanded', 'false'); };
 // a number typed into a settings box, which can be an expression such as 2pi or sqrt(2)
-const readNum = s => { try { return qv(compile(parse(String(s), new Set()), {deg: false, fns: {}})(Object.assign(Object.create(null), CONSTS))); } catch { return NaN; } };
+const readNum = s => { const p = String(s).trim().replace('−', '-'); if (/^[-+]?(\d+\.?\d*|\.\d+)e[-+]?\d+$/i.test(p)) return +p; try { return qv(compile(parse(String(s), new Set()), {deg: false, fns: {}})(Object.assign(Object.create(null), CONSTS))); } catch { return NaN; } };
+// ---- the boxes of the graph settings: math fields, or plain text boxes when MathLive has not loaded ----
+const boxTex = el => el.tagName === 'MATH-FIELD' ? fromMF(el.getValue('latex-without-placeholders')).trim() : el.value.trim();
+const setBox = (el, tex) => { if (el.tagName !== 'MATH-FIELD') el.value = el.base = tex; else if (el.shown !== tex) { el.value = toMF(tex); el.shown = tex; el.base = boxTex(el); } };
+const LETTERS = new Set('alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega'.split(' ')), LABEL_FNS = new Set('sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh log ln sqrt'.split(' '));
+let labelKeys = null; // in a label only these words turn into math: “distance” or “sum” is more likely a word there
+const labelShortcuts = () => labelKeys ||= Object.fromEntries(Object.entries(ML_SHORTCUTS).filter(([k]) => !/[a-zA-Z]/.test(k) || LETTERS.has(k) || LABEL_FNS.has(k)));
+// An axis label typed as text, such as "speed v_0 (m/s^2)", as LaTeX: words stay words, powers, indices and Greek letters are math.
+// null when there is no word in it, so that x^2 or sin(x) is ordinary math (unless always is set).
+function labelWords(t, always) {
+  const words = (t.replace(/\$[^$]+\$/g, ' ').match(/[A-Za-z]+/g) || []).filter(w => w.length > 2 && !LETTERS.has(w) && !LABEL_FNS.has(w));
+  if (!words.length && !always) return null;
+  const chars = {'\\': '\\backslash ', '{': '\\{', '}': '\\}', '%': '\\%', '&': '\\&', '#': '\\#', '$': '\\$', '_': '\\_', '^': '\\^{}', '~': '\\~{}'};
+  const text = x => !words.length ? x.replace(/[\\{}%&#$~]/g, c => chars[c]) : x ? `\\text{${x.replace(/[\\{}%&#$_^~]/g, c => chars[c])}}` : '', word = (w, up) => LETTERS.has(w) ? '\\' + w + ' ' : /^[A-Za-z]{2,}$/.test(w) || (up && /^[A-Za-z]$/.test(w)) ? `\\text{${w}}` : w;
+  let out = '', plain = '', open = 0;
+  for (const m of t.matchAll(/\$([^$]+)\$|([A-Za-z]+|\d+(?:\.\d+)?|\))((?:[_^](?:-?[A-Za-z0-9]+)?)+)|([A-Za-z]+)|([^])/g)) {
+    if (m[1]) { out += text(plain) + m[1]; plain = ''; }
+    else if (m[2]) { out += text(plain) + word(m[2], open > 0) + m[3].replace(/([_^])([^_^]*)/g, (_, c, x) => `${c}{${x ? word(x, open > 0) : '\\placeholder{}'}}`); plain = ''; }
+    else if (m[4] && (LETTERS.has(m[4]) || (!words.length && LABEL_FNS.has(m[4])))) { out += text(plain) + '\\' + m[4] + ' '; plain = ''; }
+    else { const x = m[4] || m[5]; plain += x; if (x === '(') open++; else if (x === ')') open--; }
+  }
+  return (out + text(plain)).trim();
+}
+// how a label is kept: plain words as they are, as before labels were typed as math, and anything else as LaTeX
+const labelSrc = tex => { const m = /^\\text\{([^\\{}$^_]*)\}$/.exec(tex); return m && !/^[a-zA-Z]?$/.test(m[1].trim()) ? m[1].trim() : !tex || /^[a-zA-Z]$/.test(tex) || /[\\^_{}]/.test(tex) ? tex : `$${tex}$`; };
+function mountBoxes(pop) {
+  if (!mlReady()) return;
+  for (const i of [...pop.querySelectorAll('input:not([type=checkbox])')]) {
+    const mf = document.createElement('math-field'), label = /^[xy]l$/.test(i.name); mf.className = 'mf gbox';
+    for (const a of ['name', 'aria-label']) mf.setAttribute(a, i.getAttribute(a));
+    i.replaceWith(mf); // MathLive takes its settings only once the field is on the page
+    Object.assign(mf, {smartFence: true, smartSuperscript: true, smartMode: label, inlineShortcuts: label ? labelShortcuts() : ML_SHORTCUTS, mathVirtualKeyboardPolicy: 'manual', letterShapeStyle: 'tex'});
+    try { if (label) mf.mathModeSpace = '\\ '; if (i.placeholder) mf.placeholder = `\\text{${i.placeholder}}`; } catch {}
+    if (i.disabled) mf.disabled = true;
+    const src = label && i.value ? nameTex(i.value) : i.value; setBox(mf, src); mf.typed = !src ? '' : label && !/[\\$^_{}]/.test(i.value) && i.value.length > 1 ? i.value : null;
+    // what was typed so far, as text, or null once the cursor has been moved or something was pasted
+    mf.addEventListener('pointerdown', () => { mf.lastKey = null; mf.backTo = null; mf.clicked = true; });
+    mf.addEventListener('focus', () => mf.style.fontSize = '');
+    // after a dialog gave the focus back, MathLive can take the field for focused when it is not, and ignore the click
+    mf.addEventListener('click', () => { if (document.activeElement !== mf) { mf.blur(); focusMF(mf); } });
+    mf.addEventListener('paste', () => mf.typed = null);
+    mf.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) { if (!/^(Meta|Control|Alt)$/.test(e.key)) mf.typed = null; return; }
+      const all = !mf.selectionIsCollapsed && mf.getValue(mf.selection, 'latex') === mf.getValue('latex');
+      if (all || !mf.getValue('latex-without-placeholders').trim()) mf.typed = '';
+      else if (mf.clicked && mf.position !== mf.lastOffset) mf.typed = null;
+      mf.clicked = false;
+      if (mf.typed != null) mf.typed = e.key.length === 1 ? (e.key === '\\' ? null : mf.typed + e.key) : e.key === 'Backspace' ? mf.typed.slice(0, -1) : /^(Shift|Enter|Tab|Escape)$/.test(e.key) ? mf.typed : null;
+      if (label) return;
+      if (e.key.length === 1) intoBox(mf);
+      powerDigits(mf, e.key); if (asText(mf, e.key)) { e.preventDefault(); e.stopImmediatePropagation(); return; } leaveScript(mf, e.key);
+    }, {capture: true});
+    if (label) mf.addEventListener('input', () => {
+      const tex = mf.typed ? labelWords(mf.typed) : null, was = mf.wordy; mf.wordy = tex != null;
+      if (tex != null) { mf.value = tex; mf.position = mf.lastOffset; }
+      else if (mf.typed && (was || /\\text/.test(mf.value))) { // several fast keys can arrive as one change
+        const root = mf.typed.endsWith('sqrt'); mf.value = labelWords(root ? mf.typed.slice(0, -4) : mf.typed, true); mf.position = mf.lastOffset; mf.mode = 'math';
+        if (root) mf.insert('\\sqrt{\\placeholder{}}', {selectionMode: 'placeholder'});
+      }
+    });
+  }
+}
+// the ends of the ranges as they were typed (such as 2π), shown for as long as the graph still ends there
+const typedEnds = {};
 function setRange(ax, a, b) {
   const v = view(), T = ax === 'x' ? TX : TY, ua = T(a), ub = T(b); if (!(isFinite(ua) && isFinite(ub) && ub > ua)) return false;
   const ys = YS(), k = (ax === 'x' ? W : H) / (ub - ua);
@@ -7187,35 +7315,85 @@ function setRange(ax, a, b) {
 }
 function syncGPop() {
   if (!gpop) return;
-  const put = (n, v) => { const i = gpop.querySelector(`[name=${n}]`); if (i && document.activeElement !== i) i.value = +v.toPrecision(5); };
-  if (gview === '3d') put('R', v3.R); else if (gview === '2d') { put('x0', IX(0)); put('x1', IX(W)); put('y0', IY(H)); put('y1', IY(0)); }
+  // as many decimals as the size of the graph asks for
+  const put = (n, v, span) => {
+    const i = gpop.querySelector(`[name=${n}]`); if (!i || document.activeElement === i) return;
+    const was = typedEnds[sheet.id + n]; if (was && Math.abs(was.v - v) <= 1e-9 * Math.max(span, Math.abs(v))) { setBox(i, was.tex); i.style.fontSize = ''; return; }
+    const a = Math.abs(v), d = Math.max(a >= 1e6 ? -300 : 0, Math.min(100, 2 - Math.floor(Math.log10(span)))), r = d < 0 ? +(+(v * 10 ** d).toFixed(0) + 'e' + -d) : +v.toFixed(d), [m, e] = r.toExponential().split('e');
+    const t = r && (a >= 1e6 || a < 1e-3) ? `${+m}\\cdot10^{${+e}}` : String(r); setBox(i, i.tagName === 'MATH-FIELD' ? t : String(r).replace(/^-/, '−'));
+    // a long number is written smaller, so that it fits; on a touch screen not under 16px, or an iPhone would zoom in
+    const wide = [...t.replace('\\cdot', '×').replace(/[{}^]/g, '')].reduce((w, c) => w + (c === '.' ? 5 : c === '-' ? 13 : c === '×' ? 21 : 8.6), 0), full = 17, least = matchMedia('(pointer:coarse),(max-width:760px)').matches ? 16 : 9;
+    i.style.fontSize = wide > i.clientWidth - 12 ? Math.max(least, Math.floor(full * (i.clientWidth - 12) / wide * 2) / 2) + 'px' : '';
+  };
+  const both = (ax, a, b, log) => { const span = log ? Math.min(a, b) : b - a; put(ax + 0, a, span); put(ax + 1, b, span); };
+  if (gview === '3d') put('R', v3.R, v3.R); else if (gview === '2d') { both('x', IX(0), IX(W), LXm()); both('y', IY(H), IY(0), LYm()); }
 }
 function openGPop() {
   closeGPop();
   const v = view(), two = gview === '2d', check = (n, label, on) => `<label class="check"><input type="checkbox" name="${n}"${on ? ' checked' : ''}>${label}</label>`;
   const num = (n, l) => `<input name="${n}" inputmode="text" autocomplete="off" aria-label="${l}">`;
+  const axis = (a, log) => `<div class="axis-set">${check(a, `<span>${KS(a)}-axis</span>`, !axisOff(v, a))}
+    <label class="notch"><span>Label</span><input name="${a}l" value="${esc(v[a + 'l'] || '')}" placeholder="e.g. “${a}”" autocomplete="off" aria-label="${a}-axis label"></label>
+    <div class="range">${num(a + 0, 'Smallest ' + a)}<span>${KS(`\\le ${a} \\le`)}</span>${num(a + 1, 'Largest ' + a)}</div>
+    <label class="step"${log ? ' title="A log axis is marked at powers of 10"' : ''}>Step:<input name="${a}st" value="${log ? '' : esc(v[a + 'st'] || '')}" placeholder="auto" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Step between numbers on the ${a}-axis"${log ? ' disabled' : ''}></label></div>`;
   gpop = document.createElement('form'); gpop.className = 'pop graph-pop'; gpop.setAttribute('role', 'dialog'); gpop.setAttribute('aria-label', 'Graph settings');
   gpop.innerHTML = '<h2>Graph settings</h2>' + (two ? `
-    <div class="range">${num('x0', 'Smallest x')}<span>${KS('\\le x \\le')}</span>${num('x1', 'Largest x')}</div>
-    <div class="range">${num('y0', 'Smallest y')}<span>${KS('\\le y \\le')}</span>${num('y1', 'Largest y')}</div>
-    ${check('lock', 'Same scale on both axes', !v.free)}
-    <div class="range"><input name="xl" value="${esc(v.xl || '')}" placeholder="x-axis label" aria-label="x-axis label"><input name="yl" value="${esc(v.yl || '')}" placeholder="y-axis label" aria-label="y-axis label"></div>
-    ${check('xpi', `Mark ${KS('x')} in multiples of ${KS('\\pi')}`, v.xpi)}${check('ypi', `Mark ${KS('y')} in multiples of ${KS('\\pi')}`, v.ypi)}`
+    ${axis('x', LXm())}${axis('y', LYm())}${check('lock', 'Same scale on both axes', !v.free)}`
     : gview === '3d' ? `<div class="range"><span>Box from ${KS('-R')} to ${KS('R')}, ${KS('R =')}</span>${num('R', 'Box size')}</div>` : '')
-    + check('grid', 'Grid', !v.nogrid) + check('axes', 'Axes', !v.noaxes) + check('nums', 'Numbers', !v.nonum);
-  $('.graph').append(gpop); $('#zset').setAttribute('aria-expanded', 'true'); syncGPop();
+    + (two ? `<div class="grid-row">${check('grid', 'Grid', !v.nogrid)}<button type="button" id="gridBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gridMenu" title="Kind of grid">${gridName(v.grid || 'cart')}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+      <div class="menu" id="gridMenu" role="menu" aria-label="Kind of grid" hidden>${Object.keys(GRIDS).map(k => `<button type="button" role="menuitemradio" aria-checked="${k === (v.grid || 'cart')}" data-grid="${k}"${k === (v.grid || 'cart') ? ' class="cur"' : ''}>${gridName(k)}</button>`).join('')}</div>` : check('grid', 'Grid', !v.nogrid)) + (two ? check('minor', 'Minor gridlines', !v.nogrid && !v.nominor) : check('axes', 'Axes', !v.noaxes)) + check('nums', 'Axis numbers', !v.nonum)
+    + (two ? `<div class="arrow-row">${check('arrows', 'Arrows', !!v.arrows)}<span class="kinds" role="radiogroup" aria-label="Which ends have arrows">${[['all', 'Arrows on all ends', 'M10 3V17M3 10H17M7.5 5.5 10 2.5 12.5 5.5M7.5 14.5 10 17.5 12.5 14.5M5.5 7.5 2.5 10 5.5 12.5M14.5 7.5 17.5 10 14.5 12.5'], ['pos', 'Arrows on the positive ends', 'M10 3V17M3 10H17M7.5 5.5 10 2.5 12.5 5.5M14.5 7.5 17.5 10 14.5 12.5']].map(([k, t, d]) => `<button type="button" role="radio" data-arrows="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`).join('')}</span></div>` : '') + check('reversed', 'Reverse contrast', isReversed());
+  $('.graph').append(gpop); mountBoxes(gpop); $('#zset').setAttribute('aria-expanded', 'true'); syncGPop();
+  // the menu is placed by hand, as the settings can scroll and would cut it off
+  const gridMenu = on => {
+    const m = gpop.querySelector('#gridMenu'), b = gpop.querySelector('#gridBtn'); if (!m) return; m.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (!on) return;
+    const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px'; m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px';
+    m.querySelector('.cur').focus({preventScroll: true});
+  };
+  gpop.onscroll = () => gridMenu(false);
+  // without a grid there are no minor lines either; the choice comes back with the grid
+  const lockMinor = () => { const c = gpop.querySelector('[name=minor]'); if (c) { c.disabled = !!v.nogrid; c.checked = !v.nogrid && !v.nominor; } const b = gpop.querySelector('#gridBtn'); if (b) { b.hidden = !!v.nogrid; gridMenu(false); } };
+  lockMinor();
+  const showArrows = () => { const k = gpop.querySelector('.kinds'); if (!k) return; k.hidden = !v.arrows; for (const b of k.children) b.setAttribute('aria-checked', String(b.dataset.arrows === v.arrows)); };
+  showArrows();
+  gpop.onclick = e => {
+    const kind = e.target.closest('[data-grid]'); if (kind) { gridType(kind.dataset.grid); return; }
+    gridMenu(!!e.target.closest('#gridBtn') && gpop.querySelector('#gridMenu').hidden);
+    const b = e.target.closest('[data-arrows]'); if (b) { v.arrows = b.dataset.arrows; showArrows(); redraw(); }
+  };
   const redraw = () => { draw(); draw3(); drawC(); changed(false); };
+  gpop.oninput = e => { e.target.edited = true; }; // a box can show a rounded number, so typing that same number is a change too
   gpop.onsubmit = e => { e.preventDefault(); document.activeElement?.blur(); };
   gpop.onchange = e => {
-    const {name: n, checked: on, value} = e.target, val = m => readNum(gpop.querySelector(`[name=${m}]`).value);
-    if (/^[xy][01]$/.test(n)) { if (!setRange(n[0], val(n[0] + 0), val(n[0] + 1))) toast('The first number has to be smaller than the second'); e.target.blur(); syncGPop(); }
+    const n = e.target.getAttribute('name'), on = e.target.checked, value = e.target.type === 'checkbox' ? '' : boxTex(e.target);
+    if (/^[xy][01]$/.test(n)) {
+      // only the end that was typed changes: the other one is where the graph ends now, not its rounded number
+      const now = n[0] === 'x' ? [IX(0), IX(W)] : [IY(H), IY(0)], v = readNum(value);
+      if (e.target.edited || value !== e.target.base) { if (n[1] === '0' ? setRange(n[0], v, now[1]) : setRange(n[0], now[0], v)) typedEnds[sheet.id + n] = {tex: value, v}; else toast(isFinite(v) ? 'The first number has to be smaller than the second' : 'That is not a number'); }
+      e.target.base = value; e.target.edited = false; e.target.shown = null; if (document.activeElement === e.target) e.target.blur(); syncGPop();
+    }
     else if (n === 'R') { const R = readNum(value); if (R > 0) setR3(R); syncGPop(); }
     else if (n === 'lock') { v.free = !on; if (on) { v.asp = 1; viewChanged(); } }
-    else if (n === 'xl' || n === 'yl') v[n] = value.trim();
-    else if (n === 'xpi' || n === 'ypi') v[n] = on;
-    else v[{grid: 'nogrid', axes: 'noaxes', nums: 'nonum'}[n]] = !on;
+    else if (n === 'xl' || n === 'yl') v[n] = e.target.tagName === 'MATH-FIELD' ? labelSrc(value) : value;
+    else if (n === 'xst' || n === 'yst') {
+      if (value && (value.length > 200 || !stepOf(value))) toast('A step is a positive number, such as 0.5, 2 or pi/4'); else if (value) v[n] = value; else delete v[n];
+      e.target.shown = null; setBox(e.target, v[n] || '');
+    }
+    // each axis can be hidden on the 2D graph; the 3D and complex views have one switch for all
+    else if (n === 'x' || n === 'y') { const o = n === 'x' ? 'y' : 'x', other = axisOff(v, o); v['no' + n] = !on; v['no' + o] = other; v.noaxes = !on && other; }
+    else if (n === 'reversed') { setReversed(on); return; }
+    else if (n === 'arrows') { if (on) v.arrows = 'all'; else delete v.arrows; showArrows(); }
+    else if (n === 'axes') { v.noaxes = !on; if (on) v.nox = v.noy = false; }
+    else { v[{grid: 'nogrid', minor: 'nominor', nums: 'nonum'}[n]] = !on; lockMinor(); }
     redraw();
   };
+  gpop.addEventListener('keydown', e => {
+    const m = gpop.querySelector('#gridMenu'); if (!m || m.hidden) return;
+    if (e.key === 'Escape' || e.key === 'Tab') { gridMenu(false); $('#gridBtn').focus(); }
+    else if (/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) { const L = [...m.children], i = L.indexOf(document.activeElement); L[e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  });
   gpop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeGPop(); $('#zset').focus(); } });
 }
 $('#zset').onclick = () => gpop ? closeGPop() : openGPop();
@@ -7227,14 +7405,15 @@ function setView(v) {
   gview = v; $('#app').dataset.view = v; sheet && (sheet.view.mode = v); if (gpop) closeGPop();
   document.querySelectorAll('.view-tabs [data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-selected', String(b.dataset.v === v)); });
   cv.hidden = v !== '2d'; $('#cv3').hidden = v !== '3d'; $('#cvc').hidden = v !== 'c';
-  $('#gridSel').hidden = v !== '2d'; tip.hidden = true;
+  tip.hidden = true;
   if (v === '2d') { resize(); } else if (v === '3d') { resize3(); } else resizeC();
   if (innerWidth < 760 && $('#app').classList.contains('nograph')) $('#graphBtn').click();
 }
 document.querySelectorAll('.view-tabs [data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
 { const bc = document.querySelector('.view-tabs [data-v="c"]'); if (bc && katexOK()) bc.innerHTML = KS('\\mathbb{C}'); }
-$('#gridSel').onchange = e => {
-  const old = view().grid || 'cart', nw = e.target.value;
+const GRIDS = {cart: 'Cartesian', polar: 'Polar', logx: '\\log x', logy: '\\log y', loglog: '\\log\\text{-}\\log'}, gridName = k => GRIDS[k][0] === '\\' ? KS(GRIDS[k]) : GRIDS[k];
+function gridType(nw) {
+  const old = view().grid || 'cart';
   const wasLX = old === 'logx' || old === 'loglog', wasLY = old === 'logy' || old === 'loglog', isLX = nw === 'logx' || nw === 'loglog', isLY = nw === 'logy' || nw === 'loglog';
   // a log axis starts at its own place; leaving it goes back to where the graph was
   const v = view(), log = isLX || isLY; if (!wasLX && !wasLY && log) v.before = {cx: v.cx, cy: v.cy, scale: v.scale, asp: v.asp ?? 1};
@@ -7242,8 +7421,10 @@ $('#gridSel').onchange = e => {
   if (wasLX !== isLX) v.cx = isLX ? 0.5 : b.cx; if (wasLY !== isLY) v.cy = isLY ? 0.5 : b.cy;
   if (wasLX !== isLX || wasLY !== isLY) { v.scale = log ? 80 : b.scale; v.asp = log ? 1 : b.asp; }
   if (!log) { if (wasLX || wasLY) { v.cx = b.cx; v.cy = b.cy; } delete v.before; }
-  v.grid = nw; viewChanged(); evaluate();
-};
+  v.grid = nw; viewChanged(); evaluate(); changed(false);
+  // the boxes of the settings depend on it: a log axis has no step
+  if (gpop) { const at = gpop.scrollTop; openGPop(); gpop.scrollTop = at; $('#gridBtn')?.focus({preventScroll: true}); }
+}
 let autoTab = '';
 function updateTabs() {
   const b3 = document.querySelector('.view-tabs [data-v="3d"]'), bc = document.querySelector('.view-tabs [data-v="c"]');
@@ -7927,16 +8108,14 @@ function pgfplots() {
     } catch { continue; }
     if (pts) coords(pts).forEach((s, i, all) => out.push(`\\addplot[${sty}] coordinates {${s.join(' ')}}${i === all.length - 1 ? node : ''};`));
   }
-  const vw = view(), opt = [vw.noaxes ? 'axis lines=none' : 'axis lines=middle', vw.nogrid ? '' : 'grid=major', LXm() ? 'xmode=log' : '', LYm() ? 'ymode=log' : '',
+  const vw = view(), offX = axisOff(vw, 'x'), offY = axisOff(vw, 'y'), opt = [offX && offY ? 'axis lines=none' : 'axis lines=middle', vw.arrows === 'pos' || (offX && offY) ? '' : `inner axis line style={${vw.arrows ? '<->' : '-'}}`, ...[offX && 'x', offY && 'y'].filter(a => a && offX !== offY).map(a => `${a} axis line style={draw=none}, ${a}tick style={draw=none}`), vw.nogrid ? '' : 'grid=major', LXm() ? 'xmode=log' : '', LYm() ? 'ymode=log' : '',
     `xmin=${+x0.toPrecision(5)}, xmax=${+x1.toPrecision(5)}, ymin=${+y0.toPrecision(5)}, ymax=${+y1.toPrecision(5)}`, `width=12cm, height=${(12 * H / W).toFixed(1)}cm`, 'scale only axis',
-    `xlabel={$${nameTex(vw.xl || 'x')}$}, ylabel={$${nameTex(vw.yl || 'y')}$}`];
-  const piTicks = (ax, lo, hi, sc) => {
-    const st = piStep(110 / sc) * Math.PI, vs = []; for (let k = Math.ceil(lo / st); k * st <= hi; k++) if (k) vs.push(k * st);
-    const lab = v => { const f = piFrac(v) || [Math.round(v / Math.PI), 1], n = Math.abs(f[0]), t = (n === 1 ? '' : n) + '\\pi'; return `$${f[0] < 0 ? '-' : ''}${f[1] === 1 ? t : `\\frac{${t}}{${f[1]}}`}$`; };
-    opt.push(`${ax}tick={${vs.map(v => +v.toFixed(6)).join(',')}}, ${ax}ticklabels={${vs.map(lab).join(',')}}`);
-  };
-  if (vw.nonum) opt.push('xticklabels={}, yticklabels={}');
-  else { if (vw.xpi && !LXm()) piTicks('x', x0, x1, vw.scale); if (vw.ypi && !LYm()) piTicks('y', y0, y1, YS()); }
+    `xlabel={${offX ? '' : `$${nameTex(vw.xl || 'x')}$`}}, ylabel={${offY ? '' : `$${nameTex(vw.yl || 'y')}$`}}`];
+  for (const [a, off, log, lo, hi] of [['x', offX, lx, x0, x1], ['y', offY, ly, y0, y1]]) {
+    const t = axisStep(g, a), ks = []; if (t.own && !log) for (let k = Math.ceil(lo / t.step); k * t.step <= hi; k++) if (k) ks.push(k);
+    if (ks.length) opt.push(`${a}tick={${ks.map(k => +(k * t.step).toPrecision(10)).join(',')}}`);
+    if (vw.nonum || off) opt.push(`${a}ticklabels={}`); else if (ks.length && t.tex) opt.push(`${a}ticklabels={${ks.map(k => `$${t.tex(k)}$`).join(',')}}`);
+  }
   return `\\begin{tikzpicture}\n\\begin{axis}[${opt.filter(Boolean).join(', ')}]\n${out.join('\n')}\n\\end{axis}\n\\end{tikzpicture}`;
 }
 // ---- SVG through a canvas-like recorder ----

@@ -19,7 +19,7 @@ A LaTeX scratchpad calculator with a live graph beside it. Type LaTeX, plain mat
 - **Graphing**: 2D (Cartesian, polar, log grids), complex domain coloring, vector and slope fields, and heat and wave equations
 - **Sliders** for any free variable, with play/animate and draggable points
 - **Line styles**: the gear above the lines allows choice of color, dashes, thickness, opacity and label.
-- **Graph settings**: Fit shows everything at once; the wrench sets exact ranges, axis names, ticks, grid, axes and aspect ratio
+- **Graph settings**: Fit shows everything at once; the graph settings set the range, label and step of each axis, the type of grid (Cartesian, polar or log), minor gridlines, axis numbers, arrows, aspect ratio and reverse contrast.
 - **Lines and sheets**: folders, drag-to-reorder and multi-select for lines, an Undo button after deleting, and version history for the last 20 versions of each sheet.
 - **Search**: Ctrl+K (⌘K) finds actions, functions, sheets, examples and help. Function names are also suggested through autocomplete and autocorrect.
 - **Tables** you can navigate through with the keyboard
